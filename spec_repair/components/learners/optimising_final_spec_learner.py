@@ -1,6 +1,7 @@
 import logging
 import re
 import subprocess
+import time
 from copy import copy, deepcopy
 from typing import Set, List, Tuple, Optional
 
@@ -69,6 +70,7 @@ class OptimisingSpecLearner(ILearner):
             spec: SpectraSpecification,
             data: RepairData
     ) -> List[Tuple[SpectraSpecification, RepairData]]:
+        self._ilp_depth = data.learning_steps
         try:
             possible_adaptations: List[List[Adaptation]] = self.find_possible_adaptations(spec, data.trace, data.counter_traces, data.learning_type)
             if self._hm:
@@ -144,13 +146,36 @@ class OptimisingSpecLearner(ILearner):
             data.unresolvable_reason = f"learner timed out after {learner_timeout()}s"
             return []
 
+    def _timed_ilp_task(self, kind: str, find):
+        """
+        Run one ILP task, logging its depth, duration and solution count.
+
+        The start line matters as much as the end line: a task cut off by the
+        search's time limit never reaches the end, and is otherwise invisible.
+        """
+        depth = getattr(self, "_ilp_depth", -1)
+        print(f"ILPTASK start depth={depth} kind={kind} epoch={time.time():.1f}", flush=True)
+        started = time.perf_counter()
+        status, n_solutions = "raised", 0
+        try:
+            solutions = find()
+            status, n_solutions = "ok", len(solutions)
+            return solutions
+        finally:
+            print(f"ILPTASK end depth={depth} kind={kind} epoch={time.time():.1f} "
+                  f"seconds={time.perf_counter() - started:.3f} "
+                  f"solutions={n_solutions} status={status}", flush=True)
+
     def find_possible_adaptations(self, spec: SpectraSpecification, trace, cts, learning_type) -> List[
         List[Adaptation]]:
         self.reset_learning_artifacts()
         violations = self.get_spec_violations(spec, trace, cts, learning_type)
-        con_adaptations = self.find_consequent_exception_adaptations(spec, trace, cts, learning_type, violations)
-        ant_adaptations = self.find_antecedent_exception_adaptations(spec, trace, cts, learning_type, violations)
-        ev_adaptations = self.find_eventualisation_adaptations(spec, trace, cts, learning_type, violations)
+        con_adaptations = self._timed_ilp_task(
+            "con", lambda: self.find_consequent_exception_adaptations(spec, trace, cts, learning_type, violations))
+        ant_adaptations = self._timed_ilp_task(
+            "ant", lambda: self.find_antecedent_exception_adaptations(spec, trace, cts, learning_type, violations))
+        ev_adaptations = self._timed_ilp_task(
+            "ev", lambda: self.find_eventualisation_adaptations(spec, trace, cts, learning_type, violations))
         adaptations = ant_adaptations + con_adaptations + ev_adaptations
         # adaptations = self.find_all_exception_adaptations(spec, trace, cts, learning_type, violations)
         if not adaptations:
