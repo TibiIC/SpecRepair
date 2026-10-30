@@ -1,0 +1,18 @@
+{
+  "case_study": "lift",
+  "traces": [
+    {
+      "trace": 4,
+      "seed": 4,
+      "target": "button1_stays_on",
+      "violated": [
+        "button1_stays_on"
+      ],
+      "steps": 7,
+      "compliant_steps": 5,
+      "max_random_steps": 40,
+      "attempts": 25,
+      "max_targets": 1
+    }
+  ]
+}

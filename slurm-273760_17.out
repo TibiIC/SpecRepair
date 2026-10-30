@@ -1,0 +1,269 @@
+clingo: /vol/bitbucket/tg4018/clingo-build/bin/clingo (clingo version 5.7.1)
+[2026-08-13 16:09:38] case_study_3 genbuf trace 2 with fastlas on gpuvm19.doc.ic.ac.uk
+JVM started successfully
+[     0.0s] START  case_study_3 / genbuf / trace 2  [fastlas (n_runs=10)]
+Garbage collection #1: 50021 nodes / 4925 free / 0.012s / 0.012s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.008s / 0.02s total
+Starting GC cycle  #3: 100019 nodes / 99141 free
+Garbage collection #3: 100019 nodes / 99141 free / 0.003s / 0.023s total
+Garbage collection #4: 100019 nodes / 89851 free / 0.003s / 0.026s total
+Starting GC cycle  #5: 100019 nodes / 97075 free
+Garbage collection #5: 100019 nodes / 97076 free / 0.002s / 0.028s total
+[     3.2s] NODE   d0 n1  ASM   queue 0
+[    1m58s] LEARN  d0 n1  21 candidate(s)  (1m54s)
+Garbage collection #1: 50021 nodes / 22635 free / 0.002s / 0.002s total
+Garbage collection #2: 50021 nodes / 19262 free / 0.001s / 0.003s total
+Garbage collection #3: 50021 nodes / 20691 free / 0.001s / 0.004s total
+Garbage collection #4: 50021 nodes / 18648 free / 0.001s / 0.005s total
+Garbage collection #5: 50021 nodes / 7552 free / 0.001s / 0.006s total
+Garbage collection #6: 100019 nodes / 8321 free / 0.002s / 0.008s total
+Starting GC cycle  #7: 100019 nodes / 98915 free
+Garbage collection #7: 100019 nodes / 98915 free / 0.001s / 0.009s total
+Garbage collection #8: 100019 nodes / 94652 free / 0.001s / 0.01s total
+Starting GC cycle  #9: 100019 nodes / 96429 free
+Garbage collection #9: 100019 nodes / 96431 free / 0.001s / 0.011s total
+[    2m01s] SOLVED d0 n1  leaf #0
+Garbage collection #1: 50021 nodes / 22644 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 19262 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 20691 free / 0.001s / 0.003s total
+Garbage collection #4: 50021 nodes / 18646 free / 0.001s / 0.004s total
+Garbage collection #5: 50021 nodes / 7552 free / 0.0s / 0.004s total
+Garbage collection #6: 100019 nodes / 8321 free / 0.001s / 0.005s total
+Starting GC cycle  #7: 100019 nodes / 98925 free
+Garbage collection #7: 100019 nodes / 98925 free / 0.001s / 0.006s total
+Garbage collection #8: 100019 nodes / 94793 free / 0.001s / 0.007s total
+Starting GC cycle  #9: 100019 nodes / 96506 free
+Garbage collection #9: 100019 nodes / 96506 free / 0.0s / 0.007s total
+[    2m02s] SOLVED d0 n1  leaf #1
+Garbage collection #1: 50021 nodes / 4951 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99087 free
+Garbage collection #3: 100019 nodes / 99087 free / 0.001s / 0.003s total
+Garbage collection #4: 100019 nodes / 85717 free / 0.001s / 0.004s total
+Starting GC cycle  #5: 100019 nodes / 96099 free
+Garbage collection #5: 100019 nodes / 96099 free / 0.001s / 0.005s total
+Garbage collection #6: 100019 nodes / 95488 free / 0.0s / 0.005s total
+[    2m02s] SOLVED d0 n1  leaf #2
+Garbage collection #1: 50021 nodes / 15695 free / 0.0s / 0.0s total
+Garbage collection #2: 50021 nodes / 11980 free / 0.0s / 0.0s total
+Garbage collection #3: 50021 nodes / 12909 free / 0.001s / 0.001s total
+Garbage collection #4: 50021 nodes / 12663 free / 0.001s / 0.002s total
+Garbage collection #5: 50021 nodes / 10436 free / 0.001s / 0.003s total
+Garbage collection #6: 100019 nodes / 34393 free / 0.001s / 0.004s total
+Starting GC cycle  #7: 100019 nodes / 98893 free
+Garbage collection #7: 100019 nodes / 98893 free / 0.001s / 0.005s total
+Garbage collection #8: 100019 nodes / 96449 free / 0.001s / 0.006s total
+Starting GC cycle  #9: 100019 nodes / 96640 free
+Garbage collection #9: 100019 nodes / 96640 free / 0.0s / 0.006s total
+Garbage collection #10: 100019 nodes / 94842 free / 0.001s / 0.007s total
+Garbage collection #11: 100019 nodes / 93725 free / 0.001s / 0.008s total
+[    2m03s] SOLVED d0 n1  leaf #3
+Garbage collection #1: 50021 nodes / 8111 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 55027 free / 0.001s / 0.002s total
+Garbage collection #3: 100019 nodes / 34398 free / 0.002s / 0.004s total
+Starting GC cycle  #4: 100019 nodes / 98885 free
+Garbage collection #4: 100019 nodes / 98885 free / 0.001s / 0.005s total
+Garbage collection #5: 100019 nodes / 93647 free / 0.0s / 0.005s total
+Starting GC cycle  #6: 100019 nodes / 94741 free
+Garbage collection #6: 100019 nodes / 94741 free / 0.001s / 0.006s total
+Garbage collection #7: 100019 nodes / 93906 free / 0.0s / 0.006s total
+[    2m03s] SOLVED d0 n1  leaf #4
+Garbage collection #1: 50021 nodes / 11117 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 11727 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 12216 free / 0.0s / 0.002s total
+Garbage collection #4: 50021 nodes / 7078 free / 0.0s / 0.002s total
+Garbage collection #5: 100019 nodes / 46797 free / 0.002s / 0.004s total
+Starting GC cycle  #6: 100019 nodes / 98983 free
+Garbage collection #6: 100019 nodes / 98983 free / 0.001s / 0.005s total
+Garbage collection #7: 100019 nodes / 92854 free / 0.001s / 0.006s total
+Starting GC cycle  #8: 100019 nodes / 97835 free
+Garbage collection #8: 100019 nodes / 97838 free / 0.0s / 0.006s total
+[    2m04s] SOLVED d0 n1  leaf #5
+Garbage collection #1: 50021 nodes / 25033 free / 0.0s / 0.0s total
+Garbage collection #2: 50021 nodes / 19262 free / 0.001s / 0.001s total
+Garbage collection #3: 50021 nodes / 20691 free / 0.001s / 0.002s total
+Garbage collection #4: 50021 nodes / 18649 free / 0.001s / 0.003s total
+Garbage collection #5: 50021 nodes / 15797 free / 0.001s / 0.004s total
+Garbage collection #6: 50021 nodes / 9 free / 0.001s / 0.005s total
+Garbage collection #7: 100019 nodes / 13 free / 0.002s / 0.007s total
+Starting GC cycle  #8: 100019 nodes / 98904 free
+Garbage collection #8: 100019 nodes / 98904 free / 0.001s / 0.008s total
+Garbage collection #9: 100019 nodes / 94755 free / 0.001s / 0.009s total
+Starting GC cycle  #10: 100019 nodes / 96524 free
+Garbage collection #10: 100019 nodes / 96524 free / 0.001s / 0.01s total
+[    2m04s] SOLVED d0 n1  leaf #6
+Garbage collection #1: 50021 nodes / 7870 free / 0.0s / 0.0s total
+Garbage collection #2: 100019 nodes / 55027 free / 0.001s / 0.001s total
+Garbage collection #3: 100019 nodes / 34396 free / 0.002s / 0.003s total
+Starting GC cycle  #4: 100019 nodes / 98957 free
+Garbage collection #4: 100019 nodes / 98957 free / 0.0s / 0.003s total
+Garbage collection #5: 100019 nodes / 90809 free / 0.001s / 0.004s total
+Starting GC cycle  #6: 100019 nodes / 97677 free
+Garbage collection #6: 100019 nodes / 97678 free / 0.001s / 0.005s total
+[    2m05s] SOLVED d0 n1  leaf #7
+Garbage collection #1: 50021 nodes / 10416 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 55300 free / 0.001s / 0.002s total
+Garbage collection #3: 100019 nodes / 37039 free / 0.002s / 0.004s total
+Starting GC cycle  #4: 100019 nodes / 98904 free
+Garbage collection #4: 100019 nodes / 98904 free / 0.001s / 0.005s total
+Garbage collection #5: 100019 nodes / 95207 free / 0.0s / 0.005s total
+Starting GC cycle  #6: 100019 nodes / 97550 free
+Garbage collection #6: 100019 nodes / 97550 free / 0.001s / 0.006s total
+Garbage collection #7: 100019 nodes / 94372 free / 0.001s / 0.007s total
+Starting GC cycle  #8: 100019 nodes / 95159 free
+Garbage collection #8: 100019 nodes / 95159 free / 0.001s / 0.008s total
+Garbage collection #9: 100019 nodes / 94094 free / 0.001s / 0.009s total
+[    2m05s] SOLVED d0 n1  leaf #8
+Garbage collection #1: 50021 nodes / 4952 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99053 free
+Garbage collection #3: 100019 nodes / 99053 free / 0.001s / 0.003s total
+Garbage collection #4: 100019 nodes / 95642 free / 0.0s / 0.003s total
+Starting GC cycle  #5: 100019 nodes / 97253 free
+Garbage collection #5: 100019 nodes / 97254 free / 0.001s / 0.004s total
+[    2m06s] SOLVED d0 n1  leaf #9
+Garbage collection #1: 50021 nodes / 11268 free / 0.0s / 0.0s total
+Garbage collection #2: 50021 nodes / 11727 free / 0.001s / 0.001s total
+Garbage collection #3: 50021 nodes / 12216 free / 0.001s / 0.002s total
+Garbage collection #4: 50021 nodes / 7078 free / 0.001s / 0.003s total
+Garbage collection #5: 100019 nodes / 46787 free / 0.002s / 0.005s total
+Starting GC cycle  #6: 100019 nodes / 98960 free
+Garbage collection #6: 100019 nodes / 98960 free / 0.001s / 0.006s total
+Garbage collection #7: 100019 nodes / 93521 free / 0.001s / 0.007s total
+Starting GC cycle  #8: 100019 nodes / 97488 free
+Garbage collection #8: 100019 nodes / 97489 free / 0.0s / 0.007s total
+[    2m06s] SOLVED d0 n1  leaf #10
+Garbage collection #1: 50021 nodes / 11165 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 11727 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 12216 free / 0.004s / 0.006s total
+Garbage collection #4: 50021 nodes / 7078 free / 0.004s / 0.01s total
+Garbage collection #5: 100019 nodes / 55039 free / 0.001s / 0.011s total
+Garbage collection #6: 100019 nodes / 22 free / 0.001s / 0.012s total
+Starting GC cycle  #7: 100019 nodes / 98850 free
+Garbage collection #7: 100019 nodes / 98850 free / 0.001s / 0.013s total
+Garbage collection #8: 100019 nodes / 94877 free / 0.0s / 0.013s total
+Starting GC cycle  #9: 100019 nodes / 96916 free
+Garbage collection #9: 100019 nodes / 96916 free / 0.001s / 0.014s total
+Garbage collection #10: 100019 nodes / 93168 free / 0.0s / 0.014s total
+Starting GC cycle  #11: 100019 nodes / 95034 free
+Garbage collection #11: 100019 nodes / 95036 free / 0.001s / 0.015s total
+Garbage collection #12: 100019 nodes / 94198 free / 0.0s / 0.015s total
+[    2m07s] SOLVED d0 n1  leaf #11
+Garbage collection #1: 50021 nodes / 11043 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 11727 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 12216 free / 0.001s / 0.003s total
+Garbage collection #4: 50021 nodes / 7078 free / 0.001s / 0.004s total
+Garbage collection #5: 100019 nodes / 46795 free / 0.001s / 0.005s total
+Starting GC cycle  #6: 100019 nodes / 99007 free
+Garbage collection #6: 100019 nodes / 99007 free / 0.0s / 0.005s total
+Garbage collection #7: 100019 nodes / 94685 free / 0.001s / 0.006s total
+Starting GC cycle  #8: 100019 nodes / 97368 free
+Garbage collection #8: 100019 nodes / 97369 free / 0.001s / 0.007s total
+Garbage collection #9: 100019 nodes / 93671 free / 0.001s / 0.008s total
+Starting GC cycle  #10: 100019 nodes / 96725 free
+Garbage collection #10: 100019 nodes / 96725 free / 0.001s / 0.009s total
+Garbage collection #11: 100019 nodes / 94889 free / 0.001s / 0.01s total
+[    2m07s] SOLVED d0 n1  leaf #12
+Garbage collection #1: 50021 nodes / 7793 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 55027 free / 0.001s / 0.002s total
+Garbage collection #3: 100019 nodes / 34390 free / 0.001s / 0.003s total
+Starting GC cycle  #4: 100019 nodes / 98943 free
+Garbage collection #4: 100019 nodes / 98943 free / 0.0s / 0.003s total
+Garbage collection #5: 100019 nodes / 85349 free / 0.001s / 0.004s total
+Starting GC cycle  #6: 100019 nodes / 97498 free
+Garbage collection #6: 100019 nodes / 97502 free / 0.001s / 0.005s total
+Garbage collection #7: 100019 nodes / 95261 free / 0.001s / 0.006s total
+[    2m08s] SOLVED d0 n1  leaf #13
+Garbage collection #1: 50021 nodes / 1387 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 41086 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99123 free
+Garbage collection #3: 100019 nodes / 99123 free / 0.0s / 0.002s total
+Garbage collection #4: 100019 nodes / 94953 free / 0.001s / 0.003s total
+Starting GC cycle  #5: 100019 nodes / 97073 free
+Garbage collection #5: 100019 nodes / 97073 free / 0.0s / 0.003s total
+[    2m08s] SOLVED d0 n1  leaf #14
+Garbage collection #1: 50021 nodes / 7935 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 55027 free / 0.001s / 0.002s total
+Garbage collection #3: 100019 nodes / 34389 free / 0.002s / 0.004s total
+Starting GC cycle  #4: 100019 nodes / 98996 free
+Garbage collection #4: 100019 nodes / 98996 free / 0.0s / 0.004s total
+Garbage collection #5: 100019 nodes / 95863 free / 0.001s / 0.005s total
+Starting GC cycle  #6: 100019 nodes / 97807 free
+Garbage collection #6: 100019 nodes / 97808 free / 0.001s / 0.006s total
+[    2m09s] SOLVED d0 n1  leaf #15
+Garbage collection #1: 50021 nodes / 1135 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 34519 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99255 free
+Garbage collection #3: 100019 nodes / 99255 free / 0.001s / 0.003s total
+Garbage collection #4: 100019 nodes / 93467 free / 0.001s / 0.004s total
+Starting GC cycle  #5: 100019 nodes / 96188 free
+Garbage collection #5: 100019 nodes / 96188 free / 0.001s / 0.005s total
+Garbage collection #6: 100019 nodes / 89674 free / 0.0s / 0.005s total
+Starting GC cycle  #7: 100019 nodes / 93163 free
+Garbage collection #7: 100019 nodes / 93163 free / 0.001s / 0.006s total
+Garbage collection #8: 100019 nodes / 94577 free / 0.001s / 0.007s total
+Garbage collection #9: 100019 nodes / 93370 free / 0.001s / 0.008s total
+Garbage collection #10: 100019 nodes / 94876 free / 0.0s / 0.008s total
+[    2m10s] SOLVED d0 n1  leaf #16
+Garbage collection #1: 50021 nodes / 960 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 34519 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99335 free
+Garbage collection #3: 100019 nodes / 99335 free / 0.001s / 0.003s total
+Garbage collection #4: 100019 nodes / 90833 free / 0.001s / 0.004s total
+Starting GC cycle  #5: 100019 nodes / 96781 free
+Garbage collection #5: 100019 nodes / 96781 free / 0.0s / 0.004s total
+Garbage collection #6: 100019 nodes / 94406 free / 0.0s / 0.004s total
+Garbage collection #7: 100019 nodes / 93200 free / 0.001s / 0.005s total
+Starting GC cycle  #8: 100019 nodes / 95355 free
+Garbage collection #8: 100019 nodes / 95355 free / 0.0s / 0.005s total
+[    2m10s] SOLVED d0 n1  leaf #17
+Garbage collection #1: 50021 nodes / 3919 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 46249 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99059 free
+Garbage collection #3: 100019 nodes / 99059 free / 0.001s / 0.003s total
+Garbage collection #4: 100019 nodes / 90065 free / 0.001s / 0.004s total
+Starting GC cycle  #5: 100019 nodes / 96224 free
+Garbage collection #5: 100019 nodes / 96224 free / 0.0s / 0.004s total
+[    2m11s] SOLVED d0 n1  leaf #18
+Garbage collection #1: 50021 nodes / 2483 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 39973 free / 0.001s / 0.002s total
+Starting GC cycle  #3: 100019 nodes / 99232 free
+Garbage collection #3: 100019 nodes / 99232 free / 0.0s / 0.002s total
+Garbage collection #4: 100019 nodes / 86077 free / 0.001s / 0.003s total
+Starting GC cycle  #5: 100019 nodes / 96359 free
+Garbage collection #5: 100019 nodes / 96359 free / 0.0s / 0.003s total
+[    2m11s] SOLVED d0 n1  leaf #19
+Garbage collection #1: 50021 nodes / 36621 free / 0.0s / 0.0s total
+Garbage collection #2: 50021 nodes / 36358 free / 0.0s / 0.0s total
+Garbage collection #3: 50021 nodes / 23745 free / 0.0s / 0.0s total
+Garbage collection #4: 50021 nodes / 9 free / 0.001s / 0.001s total
+Garbage collection #5: 100019 nodes / 31617 free / 0.002s / 0.003s total
+Starting GC cycle  #6: 100019 nodes / 98921 free
+Garbage collection #6: 100019 nodes / 98921 free / 0.001s / 0.004s total
+Garbage collection #7: 100019 nodes / 15767 free / 0.002s / 0.006s total
+Starting GC cycle  #8: 100019 nodes / 98077 free
+Garbage collection #8: 100019 nodes / 98077 free / 0.0s / 0.006s total
+Garbage collection #9: 100019 nodes / 91509 free / 0.0s / 0.006s total
+Starting GC cycle  #10: 100019 nodes / 97483 free
+Garbage collection #10: 100019 nodes / 97484 free / 0.001s / 0.007s total
+Garbage collection #11: 100019 nodes / 94519 free / 0.0s / 0.007s total
+Starting GC cycle  #12: 100019 nodes / 94779 free
+Garbage collection #12: 100019 nodes / 94781 free / 0.0s / 0.007s total
+Garbage collection #13: 100019 nodes / 93249 free / 0.001s / 0.008s total
+Garbage collection #14: 100019 nodes / 91154 free / 0.001s / 0.009s total
+Garbage collection #15: 100019 nodes / 89128 free / 0.0s / 0.009s total
+Garbage collection #16: 100019 nodes / 87444 free / 0.0s / 0.009s total
+Garbage collection #17: 100019 nodes / 86038 free / 0.001s / 0.01s total
+Garbage collection #18: 100019 nodes / 85706 free / 0.001s / 0.011s total
+Garbage collection #19: 100019 nodes / 85165 free / 0.001s / 0.012s total
+[    2m12s] SOLVED d0 n1  leaf #20
+[    2m14s] DONE   case_study_3 / genbuf / trace 2  21 final, 0 intermediate, 1 nodes explored, 2m14s
+.
+----------------------------------------------------------------------
+Ran 1 test in 137.319s
+
+OK
+genbuf trace 2: 21 repaired spec(s)
+Shutting down JVM...
+JVM shutdown initiated...
+JVM shutdown complete.

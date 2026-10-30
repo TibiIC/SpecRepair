@@ -1,0 +1,7 @@
+clingo: /vol/bitbucket/tg4018/clingo-build/bin/clingo (clingo version 5.7.1)
+[2026-08-15 00:45:53] case_study_3 colorsort trace 1 with fastlas on gpuvm14.doc.ic.ac.uk
+JVM started successfully
+[     0.0s] START  case_study_3 / colorsort / trace 1  [fastlas (n_runs=1)]
+[     5.6s] NODE   d0 n1  ASM   queue 0
+[    30.6s] LEARN  d0 n1  3 candidate(s)  (25.0s)
+[2026-08-15T06:58:50.931] error: Detected 1 oom_kill event in StepId=274352.batch. Some of the step tasks have been OOM Killed.

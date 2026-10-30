@@ -1,0 +1,82 @@
+from unittest import TestCase
+
+from spec_repair.model.adaptation_learned import Adaptation
+
+
+class TestAdaptationLearned(TestCase):
+    def _assert_adaptation(self, rule, expected_adaptation):
+        adaptation = Adaptation.from_str(rule)
+        self.assertEquals(expected_adaptation.type, adaptation.type)
+        self.assertEquals(expected_adaptation.formula_name, adaptation.formula_name)
+        self.assertEquals(expected_adaptation.disjunction_index, adaptation.disjunction_index)
+        self.assertEquals(expected_adaptation.atom_temporal_operators, adaptation.atom_temporal_operators)
+
+    def test_integrate_learned_hypothesis(self):
+        rule = (
+            'antecedent_exception(assumption2_1,0,V1,V2) :- '
+            'timepoint_of_op(current,V1,V1,V2); '
+            'holds_at(methane,V1,V2).'
+        )
+        expected_adaptation = Adaptation(
+            type="antecedent_exception",
+            formula_name="assumption2_1",
+            disjunction_index=0,
+            atom_temporal_operators=[("current", "methane=true")]
+        )
+        self._assert_adaptation(rule, expected_adaptation)
+
+    def test_integrate_learned_hypothesis_2(self):
+        rule = (
+            'antecedent_exception(assumption2_1,0,V1,V2) :- '
+                'timepoint_of_op(current,V1,V1,V2); '
+                'holds_at(methane,V1,V2); '
+                'holds_at(highwater,V1,V2).'
+        )
+        expected_adaptation = Adaptation(
+            type="antecedent_exception",
+            formula_name="assumption2_1",
+            disjunction_index=0,
+            atom_temporal_operators=[("current", "methane=true"), ("current", "highwater=true")]
+        )
+        self._assert_adaptation(rule, expected_adaptation)
+
+    def test_integrate_learned_hypothesis_3(self):
+        rule = (
+            'antecedent_exception(assumption2_1,0,V1,V2) :- '
+            'timepoint_of_op(current,V1,V1,V2); '
+            'holds_at(methane,V1,V2); '
+            'not_holds_at(highwater,V1,V2);.'
+            'timepoint_of_op(next,V1,V3,V2); '
+            'holds_at(pump,V3,V2); '
+        )
+        expected_adaptation = Adaptation(
+            type="antecedent_exception",
+            formula_name="assumption2_1",
+            disjunction_index=0,
+            atom_temporal_operators=[("current", "methane=true"), ("current", "highwater=false"), ("next", "pump=true")]
+        )
+        self._assert_adaptation(rule, expected_adaptation)
+
+    def test_guarantee_weakening_learned(self):
+        rule = (
+            'consequent_exception(guarantee1_1,V1,V2) :- '
+                'timepoint_of_op(current,V1,V1,V2); '
+                'holds_at(highwater,V1,V2).'
+        )
+        expected_adaptation = Adaptation(
+            type="consequent_exception",
+            formula_name="guarantee1_1",
+            disjunction_index=None,
+            atom_temporal_operators=[("current", "highwater=true")]
+        )
+        self._assert_adaptation(rule, expected_adaptation)
+
+    def test_eventualisation_weakening_learned(self):
+        rule = 'ev_temp_op(assumption2_1).'
+        expected_adaptation = Adaptation(
+            type="ev_temp_op",
+            formula_name="assumption2_1",
+            disjunction_index=None,
+            atom_temporal_operators=[]
+        )
+        self._assert_adaptation(rule, expected_adaptation)

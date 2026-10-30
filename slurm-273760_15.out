@@ -1,0 +1,64 @@
+clingo: /vol/bitbucket/tg4018/clingo-build/bin/clingo (clingo version 5.7.1)
+[2026-08-13 16:09:38] case_study_3 genbuf trace 0 with fastlas on gpuvm16.doc.ic.ac.uk
+JVM started successfully
+[     0.0s] START  case_study_3 / genbuf / trace 0  [fastlas (n_runs=10)]
+Garbage collection #1: 50021 nodes / 4925 free / 0.011s / 0.011s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.007s / 0.018s total
+Starting GC cycle  #3: 100019 nodes / 99141 free
+Garbage collection #3: 100019 nodes / 99141 free / 0.002s / 0.02s total
+Garbage collection #4: 100019 nodes / 89851 free / 0.001s / 0.021s total
+Starting GC cycle  #5: 100019 nodes / 97075 free
+Garbage collection #5: 100019 nodes / 97076 free / 0.001s / 0.022s total
+[     2.7s] NODE   d0 n1  ASM   queue 0
+[    57.5s] LEARN  d0 n1  21 candidate(s)  (54.8s)
+Garbage collection #1: 50021 nodes / 3673 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 48771 free / 0.002s / 0.003s total
+Starting GC cycle  #3: 100019 nodes / 99079 free
+Garbage collection #3: 100019 nodes / 99079 free / 0.001s / 0.004s total
+Garbage collection #4: 100019 nodes / 88096 free / 0.001s / 0.005s total
+Starting GC cycle  #5: 100019 nodes / 96574 free
+Garbage collection #5: 100019 nodes / 96576 free / 0.001s / 0.006s total
+Garbage collection #6: 100019 nodes / 94438 free / 0.001s / 0.007s total
+Garbage collection #7: 100019 nodes / 93332 free / 0.001s / 0.008s total
+Garbage collection #8: 100019 nodes / 92925 free / 0.001s / 0.009s total
+Starting GC cycle  #9: 100019 nodes / 94459 free
+Garbage collection #9: 100019 nodes / 94460 free / 0.001s / 0.01s total
+[    1m01s] SOLVED d0 n1  leaf #0
+Garbage collection #1: 50021 nodes / 4940 free / 0.001s / 0.001s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.002s / 0.003s total
+Starting GC cycle  #3: 100019 nodes / 99097 free
+Garbage collection #3: 100019 nodes / 99097 free / 0.0s / 0.003s total
+Garbage collection #4: 100019 nodes / 86544 free / 0.001s / 0.004s total
+Starting GC cycle  #5: 100019 nodes / 95603 free
+Garbage collection #5: 100019 nodes / 95604 free / 0.001s / 0.005s total
+Garbage collection #6: 100019 nodes / 95386 free / 0.001s / 0.006s total
+Garbage collection #7: 100019 nodes / 92075 free / 0.0s / 0.006s total
+Garbage collection #8: 100019 nodes / 88041 free / 0.007s / 0.013s total
+Garbage collection #9: 100019 nodes / 83157 free / 0.001s / 0.014s total
+Garbage collection #10: 100019 nodes / 80581 free / 0.002s / 0.016s total
+Garbage collection #11: 100019 nodes / 84342 free / 0.001s / 0.017s total
+Garbage collection #12: 100019 nodes / 74229 free / 0.002s / 0.019s total
+Garbage collection #13: 100019 nodes / 67937 free / 0.002s / 0.021s total
+Garbage collection #14: 100019 nodes / 60056 free / 0.002s / 0.023s total
+Garbage collection #15: 100019 nodes / 56723 free / 0.002s / 0.025s total
+Garbage collection #16: 100019 nodes / 51884 free / 0.003s / 0.028s total
+Garbage collection #17: 100019 nodes / 50094 free / 0.002s / 0.03s total
+Garbage collection #18: 100019 nodes / 45909 free / 0.007s / 0.037s total
+Garbage collection #19: 100019 nodes / 42741 free / 0.002s / 0.039s total
+Garbage collection #20: 100019 nodes / 41337 free / 0.003s / 0.042s total
+Garbage collection #21: 100019 nodes / 38425 free / 0.002s / 0.044s total
+Garbage collection #22: 100019 nodes / 35518 free / 0.002s / 0.046s total
+Garbage collection #23: 100019 nodes / 31976 free / 0.002s / 0.048s total
+Garbage collection #24: 100019 nodes / 29978 free / 0.003s / 0.051s total
+Garbage collection #25: 100019 nodes / 29237 free / 0.002s / 0.053s total
+Garbage collection #26: 100019 nodes / 28325 free / 0.002s / 0.055s total
+Garbage collection #27: 100019 nodes / 27501 free / 0.003s / 0.058s total
+Garbage collection #28: 100019 nodes / 29676 free / 0.003s / 0.061s total
+Garbage collection #29: 100019 nodes / 28292 free / 0.002s / 0.063s total
+Garbage collection #30: 100019 nodes / 25654 free / 0.002s / 0.065s total
+Garbage collection #31: 100019 nodes / 23873 free / 0.002s / 0.067s total
+Garbage collection #32: 100019 nodes / 23027 free / 0.003s / 0.07s total
+Garbage collection #33: 100019 nodes / 22583 free / 0.003s / 0.073s total
+Garbage collection #34: 100019 nodes / 21874 free / 0.006s / 0.079s total
+Garbage collection #35: 100019 nodes / 19133 free / 0.003s / 0.082s total
+[2026-08-13T16:12:07.513] error: Detected 1 oom_kill event in StepId=273761.batch. Some of the step tasks have been OOM Killed.

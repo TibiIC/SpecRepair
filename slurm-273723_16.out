@@ -1,0 +1,42 @@
+[2026-08-13 15:29:51] case_study_3 genbuf trace 1 with fastlas on parrot.doc.ic.ac.uk
+JVM started successfully
+[     0.0s] START  case_study_3 / genbuf / trace 1  [fastlas (n_runs=10)]
+Garbage collection #1: 50021 nodes / 4925 free / 0.014s / 0.014s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.016s / 0.03s total
+Starting GC cycle  #3: 100019 nodes / 99141 free
+Garbage collection #3: 100019 nodes / 99141 free / 0.003s / 0.033s total
+Garbage collection #4: 100019 nodes / 89851 free / 0.002s / 0.035s total
+Starting GC cycle  #5: 100019 nodes / 97075 free
+Garbage collection #5: 100019 nodes / 97076 free / 0.002s / 0.037s total
+E
+======================================================================
+ERROR: test_case_study_3_genbuf_1_syn (tests.test_main.test_case_study_3.TestCaseStudy3)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/tests/test_main/test_case_study_3.py", line 132, in test
+    new_spec_strings = self.run_case_study_3_repair(case_study_name, trace_id, is_debug=True)
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/tests/test_main/test_case_study_3.py", line 123, in run_case_study_3_repair
+    repairer.repair_bfs(spec, RepairData(trace, counter_traces=[],
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/main/bfs_repair_orchestrator.py", line 211, in repair_bfs
+    self._assert_repair_preconditions(og_spec, og_data)
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/main/bfs_repair_orchestrator.py", line 124, in _assert_repair_preconditions
+    violations: List[str] = get_violations(
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/spec_repair/wrappers/asp_wrappers.py", line 242, in get_violations
+    output = run_clingo(asp)
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/spec_repair/wrappers/asp_wrappers.py", line 160, in run_clingo
+    output = run_clingo_raw(asp_file, n_models=n_models)
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/spec_repair/util/asp_trace_util.py", line 590, in run_clingo_raw
+    return run_subprocess(cmd, ok_returncodes=CLINGO_VERDICT_CODES)
+  File "/vol/bitbucket/tg4018/PhD/SpecRepair/spec_repair/util/subprocess_util.py", line 49, in run_subprocess
+    raise SolverInvocationError(
+spec_repair.exceptions.SolverInvocationError: clingo exited 127 (expected one of [10, 20, 30]).
+stderr: clingo: error while loading shared libraries: liblua5.1.so.0: cannot open shared object file: No such file or directory
+stdout: (empty)
+
+----------------------------------------------------------------------
+Ran 1 test in 5.361s
+
+FAILED (errors=1)
+Shutting down JVM...
+JVM shutdown initiated...
+JVM shutdown complete.

@@ -1,0 +1,37 @@
+clingo: /vol/bitbucket/tg4018/clingo-build/bin/clingo (clingo version 5.7.1)
+[2026-08-13 16:09:38] case_study_3 genbuf trace 3 with fastlas on gpuvm16.doc.ic.ac.uk
+JVM started successfully
+[     0.0s] START  case_study_3 / genbuf / trace 3  [fastlas (n_runs=10)]
+Garbage collection #1: 50021 nodes / 4925 free / 0.01s / 0.01s total
+Garbage collection #2: 100019 nodes / 47548 free / 0.005s / 0.015s total
+Starting GC cycle  #3: 100019 nodes / 99141 free
+Garbage collection #3: 100019 nodes / 99141 free / 0.002s / 0.017s total
+Garbage collection #4: 100019 nodes / 89851 free / 0.001s / 0.018s total
+Starting GC cycle  #5: 100019 nodes / 97075 free
+Garbage collection #5: 100019 nodes / 97076 free / 0.001s / 0.019s total
+[     2.6s] NODE   d0 n1  ASM   queue 0
+[    2m24s] LEARN  d0 n1  21 candidate(s)  (2m21s)
+Garbage collection #1: 50021 nodes / 10665 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 10904 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 12461 free / 0.002s / 0.004s total
+Garbage collection #4: 50021 nodes / 11056 free / 0.001s / 0.005s total
+Garbage collection #5: 50021 nodes / 10295 free / 0.001s / 0.006s total
+Garbage collection #6: 100019 nodes / 44786 free / 0.002s / 0.008s total
+Starting GC cycle  #7: 100019 nodes / 98943 free
+Garbage collection #7: 100019 nodes / 98943 free / 0.0s / 0.008s total
+Garbage collection #8: 100019 nodes / 95662 free / 0.001s / 0.009s total
+Starting GC cycle  #9: 100019 nodes / 97468 free
+Garbage collection #9: 100019 nodes / 97468 free / 0.0s / 0.009s total
+Garbage collection #10: 100019 nodes / 91115 free / 0.001s / 0.01s total
+Garbage collection #1: 50021 nodes / 10665 free / 0.001s / 0.001s total
+Garbage collection #2: 50021 nodes / 10904 free / 0.001s / 0.002s total
+Garbage collection #3: 50021 nodes / 12461 free / 0.001s / 0.003s total
+Garbage collection #4: 50021 nodes / 11056 free / 0.0s / 0.003s total
+Garbage collection #5: 50021 nodes / 10295 free / 0.0s / 0.003s total
+Garbage collection #6: 100019 nodes / 44786 free / 0.001s / 0.004s total
+Starting GC cycle  #7: 100019 nodes / 98943 free
+Garbage collection #7: 100019 nodes / 98943 free / 0.0s / 0.004s total
+Garbage collection #8: 100019 nodes / 95662 free / 0.001s / 0.005s total
+Starting GC cycle  #9: 100019 nodes / 97468 free
+Garbage collection #9: 100019 nodes / 97468 free / 0.001s / 0.006s total
+[2026-08-20T16:09:42.010] error: *** JOB 273764 ON gpuvm16 CANCELLED AT 2026-08-20T16:09:42 DUE TO TIME LIMIT ***
