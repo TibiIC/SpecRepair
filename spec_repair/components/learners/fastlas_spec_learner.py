@@ -25,7 +25,9 @@ collects the distinct solutions.
     every run trivially agreed.) The variance is stochastic, so a given batch of
     runs can still collapse to one answer; `n_runs` is how you sample the ties.
 """
+import os
 import re
+import signal
 import subprocess
 from typing import List, Optional, Tuple
 
@@ -38,6 +40,7 @@ from spec_repair.components.heuristic_managers.no_filter_heuristic_manager impor
 from spec_repair.model.adaptation_learned import Adaptation
 from spec_repair.util.file_util import discard_temp_file, generate_temp_filename, write_to_file
 from spec_repair.util.subprocess_util import create_cmd
+from spec_repair.wrappers.asp_wrappers import learner_timeout
 
 # FastLAS keeps ILASP's recall bound and rejects only the (positive)/(negative)
 # annotation ("syntax error, unexpected T_COMMA"). Confirmed against the FastLAS
@@ -84,6 +87,7 @@ _TYPE_DEFINITIONS = {
 }
 
 DEFAULT_FASTLAS_ARGS = ("--nopl", "--force-safety")
+NATIVE_MULTI_ENV_VAR = "SPEC_REPAIR_FASTLAS_NATIVE_MULTI"
 
 
 class FastLASTypeError(RuntimeError):
@@ -304,8 +308,16 @@ def run_fastlas(las: str, extra_args: Tuple[str, ...] = DEFAULT_FASTLAS_ARGS) ->
     las_file = generate_temp_filename(ext=".las")
     write_to_file(las_file, las)
     cmd = create_cmd(["FastLAS", *extra_args, las_file])
-    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    stdout, stderr = process.communicate()
+    # Its own session, so a timeout reaches any solver it started as well.
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=learner_timeout())
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        discard_temp_file(las_file)
+        raise
     stdout, stderr = stdout.decode("utf-8"), stderr.decode("utf-8")
     if stderr.strip() and not stdout.strip():
         # Deliberately not deleted: the message points at this file.
@@ -396,6 +408,33 @@ def enumerate_solutions(
     return adaptations
 
 
+def enumerate_solutions_natively(
+        fastlas_task: str,
+        n_solutions: int,
+        fastlas_args: Tuple[str, ...] = DEFAULT_FASTLAS_ARGS,
+        capture: Optional[List[Tuple[str, str]]] = None,
+) -> List[Tuple[int, List[Adaptation]]]:
+    """
+    Up to `n_solutions` distinct solutions from a single FastLAS invocation.
+
+    Needs the multiple-solutions fork. Unlike `enumerate_solutions`, nothing is
+    excluded between solutions, so these are the first models clingo reaches and
+    they can share rules; `enumerate_solutions` forces each answer's rules out
+    of the next run. Solutions are limited to the optimal cost, which on tasks
+    where every rule costs 0 is every valid hypothesis, non-minimal ones included.
+    """
+    args = (*fastlas_args, "--threads", "1",
+            "--multiple-solutions-count", str(n_solutions))
+    output = run_fastlas(fastlas_task, args)
+    if capture is not None:
+        capture.append((fastlas_task, output))
+    adaptations: List[Tuple[int, List[Adaptation]]] = []
+    solutions = FastLASInterpreter.extract_all_solutions(output)
+    if solutions:
+        _append_unseen(adaptations, set(), solutions)
+    return adaptations[:n_solutions]
+
+
 class FastLASSpecLearner(OptimisingSpecLearner):
     """
     OptimisingSpecLearner with FastLAS as the solver.
@@ -429,8 +468,12 @@ class FastLASSpecLearner(OptimisingSpecLearner):
         # Captured so a solution that fails its own trace can be reproduced from
         # the exact task and answer. See spec_repair.diagnosis.learner_fault.
         captured: List[Tuple[str, str]] = []
-        solutions = enumerate_solutions(fastlas_task, self.n_runs,
-                                        self.fastlas_args, capture=captured)
+        if os.environ.get(NATIVE_MULTI_ENV_VAR, "").strip() == "1":
+            solutions = enumerate_solutions_natively(fastlas_task, self.n_runs,
+                                                     self.fastlas_args, capture=captured)
+        else:
+            solutions = enumerate_solutions(fastlas_task, self.n_runs,
+                                            self.fastlas_args, capture=captured)
         for task_sent, output in captured:
             self.record_learning_artifact(LearningArtifact(
                 solver="fastlas", task=task_sent, raw_outputs=[output],

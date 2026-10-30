@@ -95,7 +95,7 @@ PATH_TO_CORES = f"{TOOLS_DIR}/spectra_unrealizable_cores.jar"
 PATH_TO_ALL_CORES = f"{TOOLS_DIR}/spectra_all_unrealisable_cores.jar"
 PATH_TO_TOOLBOX = f"{TOOLS_DIR}/spectra_toolbox.jar"
 PATH_TO_ILASP = f"{TOOLS_DIR}/bin/ILASP"
-PATH_TO_FASTLAS = f"{TOOLS_DIR}/bin/FastLAS"
+PATH_TO_FASTLAS = os.environ.get("SPEC_REPAIR_FASTLAS_BIN", f"{TOOLS_DIR}/bin/FastLAS")
 PATH_TO_JVM = _default_jvm_path()
 
 # Where CUDD's native library is unpacked, if it is used at all.

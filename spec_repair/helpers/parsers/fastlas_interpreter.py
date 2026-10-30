@@ -30,6 +30,8 @@ FASTLAS_SCORE = 0
 
 _UNSATISFIABLE = re.compile(r"\bUNSATISFIABLE\b")
 _RULE_LINE = re.compile(r"^[a-z_][\w]*\(.*\)\s*(:-.*)?\.$")
+# Printed by the multiple-solutions fork after each solution.
+_SOLUTION_SEPARATOR = re.compile(r"^c-+\s*$", re.MULTILINE)
 
 
 class FastLASInterpreter:
@@ -78,3 +80,29 @@ class FastLASInterpreter:
                 "trivially solvable. If the spec is not realisable, this is a "
                 "learning error.")
         return [(FASTLAS_SCORE, [Adaptation.from_str(rule) for rule in rules])]
+
+    @staticmethod
+    def extract_all_solutions(
+            output: str,
+    ) -> Optional[List[Tuple[int, List[Adaptation]]]]:
+        """
+        Every solution of one `--multiple-solutions-count` run, in output order.
+
+        Same three outcomes as `extract_learned_rules`, per run: None when no
+        solution exists, an exception when the only answer is the empty
+        hypothesis, otherwise the solutions. Duplicates are left for the caller,
+        which already removes them.
+        """
+        if not output.strip() or _UNSATISFIABLE.search(output):
+            return None
+        solutions = []
+        for block in _SOLUTION_SEPARATOR.split(output):
+            rules = FastLASInterpreter.extract_learned_rules(block)
+            if rules:
+                solutions.append((FASTLAS_SCORE, [Adaptation.from_str(rule) for rule in rules]))
+        if not solutions:
+            raise NoViolationException(
+                "FastLAS returned an empty hypothesis: the learning problem is "
+                "trivially solvable. If the spec is not realisable, this is a "
+                "learning error.")
+        return solutions
