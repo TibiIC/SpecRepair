@@ -165,8 +165,10 @@ class TestLearnableWhenReachesTheEncoder(unittest.TestCase):
 
     def test_initial_formulas_stay_out_of_the_learning_task(self):
         task = self._task(LearningConfig().enabling(INCLUDE_NEXT, INCLUDE_PREV))
-        self.assertNotIn("initial_assumption", task,
-                         "an initial assumption reached the learning task")
+        self.assertNotIn("#constant(expression_v, initial_assumption)", task,
+                         "an initial assumption can be weakened")
+        self.assertNotIn("exception(initial_assumption", task,
+                         "an initial assumption carries an exception atom")
 
     def test_denying_invariants_removes_them_from_the_learning_task(self):
         """

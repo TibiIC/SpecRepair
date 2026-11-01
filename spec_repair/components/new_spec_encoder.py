@@ -32,6 +32,10 @@ if TYPE_CHECKING:
 # is correct.
 NON_LEARNABLE_WHEN = GR1TemporalType.INITIAL
 
+# k of Listing mode_declaration_for_consequent_weakening: the literals of each sign
+# in the conjunction of a consequent exception.
+CONSEQUENT_LITERAL_BOUND = 2
+
 
 def _may_learn(policy, when: GR1TemporalType) -> bool:
     """
@@ -99,16 +103,13 @@ class NewSpecEncoder:
         trace_asp = trace_list_to_asp_form(trace)
         trace_ilasp = trace_list_to_ilasp_form(trace_asp, learning=Learning.ASSUMPTION_WEAKENING)
         ct_list_ilasp: str = ''.join([cs_trace.get_ilasp_form(learning=learning_type) for cs_trace in ct_list])
-        # Initial formulas never enter the learning task - see
-        # NON_LEARNABLE_WHEN. Excluding them here is stronger than forbidding
-        # them in the #bias: no `#constant(expression_v, ...)` is emitted, so no
-        # solver can attach an exception to them, and that holds for FastLAS
-        # too, which ignores hard #bias constraints unless they are translated.
+        # The background knowledge holds T'(forms) for the formulas of this side,
+        # initial formulas included (Definition ilp_task_of_an_adaptation_step): no
+        # hypothesis can change them, so a trace that violates one has no solution
+        # (Lemma existence_of_a_hypothesis). They carry no exception atoms, and are
+        # not named by `expression_v`.
         formula_type = learning_type.formula_type()
-        sub_spec = spec.extract_sub_specification(
-            lambda x: (x['type'] == formula_type)
-                      & x['when'].map(lambda w: _may_learn(self._config, w))
-        )
+        sub_spec = spec.extract_sub_specification(lambda x: x['type'] == formula_type)
         if learning_type == Learning.ASSUMPTION_WEAKENING:
             exp_names_to_learn = get_violated_expression_names_of_type(violations, learning_type.exp_type_str())
         else:
@@ -121,31 +122,39 @@ class NewSpecEncoder:
         return las
 
     def _create_mode_bias(self, spec: ISpecification, violations: list[str], learning_type) -> str:
+        """
+        The mode declarations of Section 5.2.3 and Appendix C.1. A task with several
+        operators takes the union of their listings.
+        """
         output = "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n" \
                  "%% Mode Declaration\n" \
                  "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%\n\n"
+        antecedent = self._config.is_enabled("ANTECEDENT_WEAKENING")
+        consequent = self._config.is_enabled("CONSEQUENT_WEAKENING")
+        eventually = self._config.is_enabled("INVARIANT_TO_RESPONSE_WEAKENING")
 
-        if self._config.is_enabled("ANTECEDENT_WEAKENING"):
-            output += f"#modeh(antecedent_exception(const(expression_v), const(index), var(time), var(trace))).\n"
-        if self._config.is_enabled("CONSEQUENT_WEAKENING"):
-            output += f"#modeh(consequent_exception(const(expression_v), var(time), var(trace))).\n"
-        if self._config.is_enabled("INVARIANT_TO_RESPONSE_WEAKENING"):
-            output += f"#modeh(ev_temp_op(const(expression_v))).\n"
-
-        restriction = ", (positive)"
-        output += f"#modeb(2,timepoint_of_op(const(temp_op_v), var(time), var(time), var(trace)){restriction}).\n"
-        output += f"#modeb(2,holds_at(const(usable_atom), var(time), var(trace)){restriction}).\n"
-        output += f"#modeb(2,not_holds_at(const(usable_atom), var(time), var(trace)){restriction}).\n"
+        if antecedent:
+            output += "#modeh(antecedent_exception(const(expression_v), const(index), var(time), var(trace))).\n"
+            output += "#modeb(1,timepoint(var(time), var(trace)), (positive)).\n"
+            output += "#modeb(1,holds_at_op(const(temp_op_a), const(usable_atom), var(time), var(trace))).\n"
+            output += "#modeb(1,not_holds_at_op(const(temp_op_a), const(usable_atom), var(time), var(trace))).\n"
+            output += "#constant(temp_op_a,current).\n"
+            if self._config.is_enabled("INCLUDE_PREV"):
+                output += "#constant(temp_op_a,prev).\n"
+        if consequent:
+            output += "#modeh(consequent_exception(const(expression_v), var(time), var(trace))).\n"
+            output += "#modeb(2,timepoint_of_op(const(temp_op_c), var(time), var(time), var(trace)), (positive)).\n"
+            output += f"#modeb({CONSEQUENT_LITERAL_BOUND},holds_at(const(usable_atom), var(time), var(trace)), (positive)).\n"
+            output += f"#modeb({CONSEQUENT_LITERAL_BOUND},not_holds_at(const(usable_atom), var(time), var(trace)), (positive)).\n"
+            output += "#constant(temp_op_c,current).\n"
+            if self._config.is_enabled("INCLUDE_NEXT"):
+                output += "#constant(temp_op_c,next).\n"
+        if eventually:
+            output += "#modeh(ev_temp_op(const(expression_v))).\n"
 
         atoms = sorted(spec.get_atoms())
         for atom in atoms:
             output += f"#constant(usable_atom,{atom.name}).\n"
-        # TODO: find a way to provide the correct end index value
-        if self._config.is_enabled("ANTECEDENT_WEAKENING"):
-            # Index number multiplies the search space, so we limit it to the maximum number of disjuncts in the antecedent
-            output += f"#constant(index,0..{max(0, spec.get_max_disjuncts_in_antecedent() - 1)}).\n"
-        for temp_op in ["current", "next", "prev", "eventually"]:
-            output += f"#constant(temp_op_v,{temp_op}).\n"
 
         # This determines which rules can be weakened.
         if learning_type == Learning.GUARANTEE_WEAKENING:
@@ -163,63 +172,50 @@ class NewSpecEncoder:
         # sub-specification filter.
         initial_names = set(spec.filter(
             lambda x: ~x['when'].map(lambda w: _may_learn(self._config, w)))["name"])
-        for name in formula_names:
-            if name in initial_names:
-                continue
+        names = [name for name in formula_names if name not in initial_names]
+        for name in names:
             output += f"#constant(expression_v, {name}).\n"
+        if antecedent:
+            disjuncts = {name: spec.get_formula(name).antecedent_disjunct_count() for name in names}
+            output += f"#constant(index,1..{max(disjuncts.values(), default=1)}).\n"
 
-        output += f"#bias(\"\n"
-        output += f":- constraint.\n"
-        if self._config.is_enabled("ANTECEDENT_WEAKENING"):
-            output += f":- head(antecedent_exception(_,_,V1,V2)), body(timepoint_of_op(_,V3,_,V4)), (V1, V2) != (V3, V4).\n"
-            output += f":- head(antecedent_exception(_,_,_,V1)), body(holds_at(_,_,V2)), V1 != V2.\n"
-            output += f":- head(antecedent_exception(_,_,_,V1)), body(not_holds_at(_,_,V2)), V1 != V2.\n"
-            output += f":- body(holds_at(E1, _, _)), body(holds_at(E2, _, _)), E1 != E2.\n"
-            output += f":- body(holds_at(_, _, _)), body(not_holds_at(_, _, _)).\n"
-            output += f":- body(not_holds_at(_, _, _)), body(holds_at(_, _, _)).\n"
-            output += f":- body(not_holds_at(E1, _, _)), body(not_holds_at(E2, _, _)), E1 != E2.\n"
-        if self._config.is_enabled("CONSEQUENT_WEAKENING"):
-            output += f":- head(consequent_exception(_,V1,V2)), body(timepoint_of_op(_,V3,_,V4)), (V1, V2) != (V3, V4).\n"
-            output += f":- head(consequent_exception(_,_,V1)), body(holds_at(_,_,V2)), V1 != V2.\n"
-            output += f":- head(consequent_exception(_,_,V1)), body(not_holds_at(_,_,V2)), V1 != V2.\n"
-        output += f":- body(timepoint_of_op(_,_,V1,_)), body(holds_at(_,V2,_)), V1 != V2.\n"
-        output += f":- body(timepoint_of_op(_,_,V1,_)), body(not_holds_at(_,V2,_)), V1 != V2.\n"
-        output += f":- body(timepoint_of_op(_,_,_,_)), not body(not_holds_at(_,_,_)), not body(holds_at(_,_,_)).\n"
-        output += f":- body(timepoint_of_op(current,V1,V2,_)), V1 != V2.\n"
-        output += f":- body(timepoint_of_op(next,V1,V2,_)), V1 == V2.\n"
-        output += f":- body(timepoint_of_op(prev,V1,V2,_)), V1 == V2.\n"
-        output += f":- body(timepoint_of_op(eventually,V1,V2,_)), V1 == V2.\n"
-        output += f":- body(holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
-        output += f":- body(not_holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
-        output += f":- body(holds_at(A1,_,_)), body(not_holds_at(A2,_,_)), A1 == A2.\n"
-
-        if self._config.is_enabled("ANTECEDENT_WEAKENING"):
-            # It makes little sense to learn a "NEXT" atom within an antecedent
-            output += f":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(next,_,_,_)).\n"
-            # Learning eventually expressions doesn't make sense within the antecedent of a formula
-            output += f":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(eventually,_,_,_)).\n"
-            if not self._config.is_enabled("INCLUDE_PREV"):
-                output += f":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(prev,_,_,_)).\n"
-        if self._config.is_enabled("CONSEQUENT_WEAKENING"):
-            # It makes little sense to learn a "PREV" atom within a consequent
-            output += f":- head(consequent_exception(_,_,_)), body(timepoint_of_op(prev,_,_,_)).\n"
-            # This is already taken care of by the INVARIANT_TO_RESPONSE_WEAKENING behaviour
-            output += f":- head(consequent_exception(_,_,_)), body(timepoint_of_op(eventually,_,_,_)).\n"
-            if not self._config.is_enabled("INCLUDE_NEXT"):
-                output += f":- head(consequent_exception(_,_,_)), body(timepoint_of_op(next,_,_,_)).\n"
-        if self._config.is_enabled("INVARIANT_TO_RESPONSE_WEAKENING"):
-            output += f":- head(ev_temp_op(_)), body(timepoint_of_op(_,_,_,_)).\n"
-            output += f":- head(ev_temp_op(_)), body(holds_at(_,_,_)).\n"
-            output += f":- head(ev_temp_op(_)), body(not_holds_at(_,_,_)).\n"
-        if learning_type == Learning.ASSUMPTION_WEAKENING:
-            sys_atom_names = [atom.name for atom in atoms if atom.atom_type == GR1AtomType.SYS]
-            for sys_atom_name in sys_atom_names:
-                if self._config.is_enabled("ANTECEDENT_WEAKENING"):
-                    output += f":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(next,_,_,_)), body(holds_at({sys_atom_name },_,_)).\n"
-                    output += f":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(next,_,_,_)), body(not_holds_at({sys_atom_name},_,_)).\n"
-                if self._config.is_enabled("CONSEQUENT_WEAKENING"):
-                    output += f":- head(consequent_exception(_,_,_)), body(timepoint_of_op(next,_,_,_)), body(holds_at({sys_atom_name},_,_)).\n"
-                    output += f":- head(consequent_exception(_,_,_)), body(timepoint_of_op(next,_,_,_)), body(not_holds_at({sys_atom_name},_,_)).\n"
+        output += "#bias(\"\n"
+        output += ":- constraint.\n"
+        if antecedent:
+            output += ":- head(antecedent_exception(_,_,_,_)), body(timepoint_of_op(_,_,_,_)).\n"
+            output += ":- head(antecedent_exception(_,_,_,_)), body(holds_at(_,_,_)).\n"
+            output += ":- head(antecedent_exception(_,_,_,_)), body(not_holds_at(_,_,_)).\n"
+            output += ":- body(holds_at_op(_,_,_,_)).\n"
+            output += ":- body(not_holds_at_op(_,_,_,_)).\n"
+            output += ":- body(naf(holds_at_op(_,_,_,_))), body(naf(not_holds_at_op(_,_,_,_))).\n"
+            output += ":- head(antecedent_exception(_,_,_,_)), not body(naf(holds_at_op(_,_,_,_))), not body(naf(not_holds_at_op(_,_,_,_))).\n"
+            for name, count in disjuncts.items():
+                output += f":- head(antecedent_exception({name},I,_,_)), I > {count}.\n"
+        if consequent:
+            output += ":- head(consequent_exception(_,_,_)), body(timepoint(_,_)).\n"
+            output += ":- head(consequent_exception(_,_,_)), body(naf(holds_at_op(_,_,_,_))).\n"
+            output += ":- head(consequent_exception(_,_,_)), body(naf(not_holds_at_op(_,_,_,_))).\n"
+            output += ":- head(consequent_exception(_,V1,V2)), body(timepoint_of_op(_,V3,_,V4)), (V1,V2) != (V3,V4).\n"
+            output += ":- head(consequent_exception(_,V1,_)), not body(timepoint_of_op(current,V1,V1,_)).\n"
+            output += ":- body(timepoint_of_op(current,V1,V2,_)), V1 != V2.\n"
+            output += ":- body(timepoint_of_op(next,V1,V2,_)), V1 == V2.\n"
+            output += ":- body(timepoint_of_op(O,_,V1,_)), body(timepoint_of_op(O,_,V2,_)), V1 != V2.\n"
+            output += ":- body(holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
+            output += ":- body(not_holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
+            output += ":- body(holds_at(A,V,_)), body(not_holds_at(A,V,_)).\n"
+            output += ":- body(timepoint_of_op(next,_,V,_)), not body(holds_at(_,V,_)), not body(not_holds_at(_,V,_)).\n"
+            output += ":- head(consequent_exception(_,_,_)), not body(holds_at(_,_,_)), not body(not_holds_at(_,_,_)).\n"
+        if eventually:
+            output += ":- head(ev_temp_op(_)), body(_).\n"
+            for name in names:
+                if spec.get_formula(name).is_response():
+                    output += f":- head(ev_temp_op({name})).\n"
+        if learning_type == Learning.ASSUMPTION_WEAKENING and consequent:
+            # Not in the thesis: Spectra rejects next(sys) in an assumption.
+            for atom in atoms:
+                if atom.atom_type == GR1AtomType.SYS:
+                    output += f":- body(timepoint_of_op(next,_,V,_)), body(holds_at({atom.name},V,_)).\n"
+                    output += f":- body(timepoint_of_op(next,_,V,_)), body(not_holds_at({atom.name},V,_)).\n"
 
         output += "\").\n\n"
         return output

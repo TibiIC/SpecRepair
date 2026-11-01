@@ -125,18 +125,17 @@ class TestFastLASOnRealTasks(BaseTestCase):
 
     def test_learned_rules_respect_the_bias(self):
         """
-        The bias forces a `timepoint_of_op` into any rule with an exception
-        head. ILASP honours it natively; FastLAS only does once the block is
-        rewritten from head/body into in_head/in_body - untranslated it is
-        silently inert and FastLAS returns bare `holds_at` rules.
+        The bias fixes the body of each exception. ILASP honours it natively;
+        FastLAS only does once the block is rewritten from head/body into
+        in_head/in_body - untranslated it is silently inert.
         """
-        for weakening in ("ANTECEDENT_WEAKENING", "CONSEQUENT_WEAKENING"):
+        for weakening, shape in (("ANTECEDENT_WEAKENING", "holds_at_op("), ("CONSEQUENT_WEAKENING", "timepoint_of_op(current")):
             with self.subTest(weakening=weakening):
                 task = translate_ilasp_task_to_fastlas(
                     build_learning_task('minepump', heuristic_manager(only=weakening)))
                 rules = FastLASInterpreter.extract_learned_rules(run_fastlas(task))
                 for rule in rules:
-                    self.assertIn("timepoint_of_op", rule)
+                    self.assertIn(shape, rule)
 
     def test_fastlas_answers_are_among_ilasps(self):
         """
@@ -204,6 +203,7 @@ class TestFastLASOnRealTasks(BaseTestCase):
                          "enumeration did not recover exactly ILASP's solutions")
         self.assertEqual(runs[0], runs[1], "enumeration is not deterministic")
 
+    @unittest.skip("an antecedent exception now has one literal, so it has no superset to keep reachable")
     def test_excluding_a_rule_leaves_rules_that_extend_it_reachable(self):
         """
         The exclusion must block the exact rule, never a superset of it.

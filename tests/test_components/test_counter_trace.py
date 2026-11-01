@@ -229,8 +229,10 @@ trace(counter_strat_1_3).
 
 timepoint(0,counter_strat_1_3).
 timepoint(1,counter_strat_1_3).
+timepoint(2,counter_strat_1_3).
 next(1,0,counter_strat_1_3).
-next(1,1,counter_strat_1_3).
+next(2,1,counter_strat_1_3).
+next(2,2,counter_strat_1_3).
 
 holds_at(car,0,counter_strat_1_3).
 not_holds_at(emergency,0,counter_strat_1_3).
@@ -240,6 +242,10 @@ holds_at(car,1,counter_strat_1_3).
 not_holds_at(emergency,1,counter_strat_1_3).
 not_holds_at(police,1,counter_strat_1_3).
 not_holds_at(green,1,counter_strat_1_3).
+holds_at(car,2,counter_strat_1_3).
+not_holds_at(emergency,2,counter_strat_1_3).
+not_holds_at(police,2,counter_strat_1_3).
+not_holds_at(green,2,counter_strat_1_3).
 """
         self.assertEqual(expected_ct_asp, ct.get_asp_form())
 

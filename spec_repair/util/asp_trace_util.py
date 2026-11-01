@@ -1,5 +1,5 @@
 import re
-from typing import List, Set, Tuple, Union
+from typing import List, Set, Tuple, Union, Optional
 
 from spec_repair.enums import Learning
 from spec_repair.model.spectra_atom import SpectraAtom
@@ -207,7 +207,11 @@ def get_trace_names(trace: List[str]) -> Set[str]:
 
 def trace_single_to_asp_form(trace: List[str]) -> str:
     max_timepoint, violation_name = max_timepoint_and_violation_name(trace)
-    loop_completion = complete_loop_if_necessary(violation_name, max_timepoint)
+    loop_start = lasso_loop_start(violation_name, max_timepoint)
+    if loop_start is not None:
+        trace, max_timepoint, loop_completion = lasso_to_normal_form(trace, violation_name, max_timepoint, loop_start)
+    else:
+        loop_completion = ""
     output = f"trace({violation_name}).\n\n"
     output += create_time_fact(max_timepoint + 1, "timepoint", [0, violation_name])
     if not loop_completion:
@@ -238,17 +242,33 @@ def trace_single_asp_to_ilasp_form(trace: List[str], learning: Learning) -> str:
     return output
 
 
-def complete_loop_if_necessary(violation_name, max_timepoint) -> str:
+def lasso_loop_start(violation_name: str, max_timepoint: int) -> Optional[int]:
+    """
+    The time point a lasso's last point returns to, or None for a finite trace.
+
+    A counter-trace ini_S0_.._Sk ends when a state repeats. Each time point is a
+    transition into the state of the same position, so the transition after the last
+    point is the one after the first occurrence of that state.
+    """
     states = get_state_numbers(violation_name)
-    if not states:
-        return ""
-    max_state = max(states)
-    state_timepoint_diff = max_timepoint - max_state
-    match states[-2:]:
-        case [s1, s2]:
-            if s1 >= s2:
-                return f"next({s2 + state_timepoint_diff},{s1 + state_timepoint_diff},{violation_name}).\n"
-    return ""
+    if not states or states[-1] not in states[:-1]:
+        return None
+    return states.index(states[-1]) + 1 + max_timepoint - (len(states) - 1)
+
+
+def lasso_to_normal_form(trace: List[str], name: str, max_timepoint: int, loop_start: int) -> Tuple[List[str], int, str]:
+    """
+    The normal form of Section 5.1.3: u.(v1 v2..vk)^w becomes (u.v1).(v2..vk v1)^w.
+
+    The state v1 is moved to the end of the prefix and the loop rotated by one, so
+    the prefix is not empty and its last state equals the last state of the loop.
+    The loop start then has the same state before it in both of its roles, which
+    the previous operator needs.
+    """
+    last = max_timepoint + 1
+    copies = [re.sub(rf"\(([^,]+),{loop_start},", rf"(\1,{last},", line)
+              for line in trace if re.search(rf"\([^,]+,{loop_start},", line)]
+    return list(trace) + copies, last, f"next({loop_start + 1},{last},{name}).\n"
 
 
 def get_state_numbers(name: str) -> List[int]:

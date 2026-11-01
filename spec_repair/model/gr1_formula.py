@@ -112,6 +112,13 @@ class GR1Formula:
     def to_str(self, formatter: ILTLFormatter) -> str:
         return self.to_ltl_formula().format(formatter)
 
+    def antecedent_disjunct_count(self) -> int:
+        """The m of the #bias: a formula with no antecedent has the single disjunct top."""
+        return 1 if self.antecedent is None else len(get_disjuncts_from_disjunction(self.antecedent))
+
+    def is_response(self) -> bool:
+        return self.temp_type == GR1TemporalType.JUSTICE or isinstance(self.consequent, Eventually)
+
     def integrate_all(self, adaptations: List[Adaptation]):
         """
         Apply a whole learned solution to this formula.
@@ -121,6 +128,11 @@ class GR1Formula:
         `_integrate_antecedent_exceptions`. Everything else is order-independent
         and goes through `integrate` one at a time.
         """
+        # Definition inverse_translation_for_learning: EV takes priority over CW,
+        # since the consequent exception of an invariant is guarded by
+        # `not ev_temp_op(name)`.
+        if any(a.type == "ev_temp_op" for a in adaptations):
+            adaptations = [a for a in adaptations if a.type != "consequent_exception"]
         antecedent = [a for a in adaptations if a.type == "antecedent_exception"]
         if antecedent:
             self._integrate_antecedent_exceptions(antecedent)
@@ -180,13 +192,19 @@ class GR1Formula:
             self.temp_type = GR1TemporalType.INVARIANT
             self.consequent = Eventually(self.consequent)
 
-        if self.antecedent is None:
-            # No disjuncts to index into: the exception becomes the antecedent.
-            for adaptation in adaptations:
+        # Every rule for a disjunct derives its exception where one temporal literal
+        # fails, so the disjunct survives only where all of them hold: each literal
+        # is conjoined to the disjunct (Lemma inverse_translation_of_a_hypothesis).
+        def conjoined(disjunct, rules: List[Adaptation]):
+            for adaptation in rules:
                 for op, atom in adaptation.atom_temporal_operators:
                     literal = self._generate_literal(replace_false_true(atom), op)
-                    self.antecedent = (literal if self.antecedent is None
-                                       else Or(self.antecedent, literal))
+                    disjunct = literal if disjunct is None else And(disjunct, literal)
+            return disjunct
+
+        if self.antecedent is None:
+            # The antecedent is the single disjunct top, at path 1.
+            self.antecedent = conjoined(None, adaptations)
             return
 
         original = get_disjuncts_from_disjunction(self.antecedent)
@@ -195,14 +213,8 @@ class GR1Formula:
             by_index.setdefault(adaptation.disjunction_index, []).append(adaptation)
 
         rewritten: List = []
-        for index, disjunct in enumerate(original):
-            if index not in by_index:
-                rewritten.append(disjunct)
-                continue
-            for adaptation in by_index[index]:
-                for op, atom in adaptation.atom_temporal_operators:
-                    literal = self._generate_literal(replace_false_true(atom), op)
-                    rewritten.append(And(deepcopy(disjunct), literal))
+        for index, disjunct in enumerate(original, 1):
+            rewritten.append(conjoined(deepcopy(disjunct), by_index[index]) if index in by_index else disjunct)
         self.antecedent = disjoin_all(rewritten)
 
     def _generate_literal(self, atom, op):

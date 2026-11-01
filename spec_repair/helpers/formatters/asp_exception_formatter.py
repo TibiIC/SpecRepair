@@ -1,5 +1,24 @@
+"""
+The translation functions T and T' of Chapter 5 (thesis ce12483), for one formula.
+
+T  (Section 5.1): `format` with every is_*_exception flag off.
+T' (Section 5.2): `format` with the flags of the operators being learned on. Each
+flag only adds what its operator needs; a formula translated by T' with no
+hypothesis rule for it behaves as under T, so leaving out the rules of an operator
+that is not being learned gives an equivalent program.
+
+Identifier paths (Definition identifier_paths): the i-th disjunct of a side has the
+path i, numbered from 1, and its previous, current and next parts the paths (i,0),
+(i,1) and (i,2). The path 0 of a consequent is reserved for the exception of a
+response (Definition translation_of_the_consequent_exception). Rules of parts equal
+to top are left out, as they are inert.
+
+One extension to the grammar of Definition production_rules_for_gr1_formulas:
+!PREV(x). The grammar has no negated previous literal, and !PREV(x) is not PREV(!x)
+at time point 0, so it keeps the `not_prev` root of its own, at the path (i,3).
+"""
 from copy import deepcopy
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 
 from py_ltl.formatter import ILTLFormatter
 from py_ltl.formula import LTLFormula, AtomicProposition, Not, And, Or, Until, Next, Globally, Eventually, Implies, \
@@ -8,6 +27,14 @@ from py_ltl.formula import LTLFormula, AtomicProposition, Not, And, Or, Until, N
 from collections import defaultdict
 
 from spec_repair.util.ltl_formula_util import get_disjuncts_from_disjunction, is_literal
+
+PART_INDEX = {"prev": 0, "current": 1, "next": 2, "not_prev": 3}
+EXCEPTION_PATH = (0,)
+
+
+def path_term(path: Tuple[int, ...]) -> str:
+    """A one-element path is the integer itself, as in the examples of Chapter 5."""
+    return str(path[0]) if len(path) == 1 else "(" + ",".join(map(str, path)) + ")"
 
 
 class ASPExceptionFormatter(ILTLFormatter):
@@ -32,100 +59,127 @@ class ASPExceptionFormatter(ILTLFormatter):
             return self.format_invariant(formula.formula)
 
     def format_initial(self, this_formula: LTLFormula) -> str:
+        """Definitions translation_of_phi_ini and translation_of_phi_ini_for_learning."""
         match this_formula:
-            case Implies(left=lhs, right=rhs):
-                output = self.process_antecedent(lhs, time=0)
-                output += self.process_consequent(rhs, depth_id=0, time=0)
-                return output
             case Globally(formula=formula):
                 raise ValueError("Globally operator not supported in this formula")
+            case Implies(left=lhs, right=rhs):
+                sections = self._side("antecedent", lhs, time=0, exception=False)
+                sections += self._side("consequent", rhs, time=0, exception=False)
             case _:
-                output = self.antecedent_boilerplate(time=0, ops=None, antecedent_id=0)
-                output += self.process_consequent(this_formula, depth_id=0, time=0)
-                return output
+                sections = [_rule("antecedent_holds({name},0,S)", ["trace(S)", "timepoint(0,S)"])]
+                sections += self._side("consequent", this_formula, time=0, exception=False)
+        return "\n\n".join(sections)
 
     def format_invariant(self, this_formula: LTLFormula) -> str:
         match this_formula:
             case Implies(left=lhs, right=rhs):
-                output = self.process_antecedent(lhs, time="T")
-                output += self.process_consequent(rhs, depth_id=0, time="T")
-                return output
+                antecedent, consequent = lhs, rhs
             case _:
-                output = self.antecedent_boilerplate(time="T", ops=None, antecedent_id=0)
-                output += self.process_consequent(this_formula, depth_id=0, time="T")
-                return output
-
-    def process_antecedent(self, this_formula, time):
-        assert not isinstance(this_formula, Eventually)
-        sections = []
-        root_id = 0
-        disjunction = get_disjuncts_from_disjunction(this_formula)
-        for d_id, disjunct in enumerate(disjunction):
-            section = ""
-            ops_antecedent_roots: Dict[str, List[LTLFormula]] = reformat_conjunction_to_op_atom_conjunction(disjunct)
-            section += self.antecedent_boilerplate(time=time, ops=ops_antecedent_roots.keys(), antecedent_id=d_id, start_root_id=root_id)
-            for i, (op, atoms) in enumerate(ops_antecedent_roots.items()):
-                section += "\n\n"
-                section += self.root_antecedent_holds_for_op(op, atoms, root_id + i)
-            root_id += len(ops_antecedent_roots)
-            sections.append(section)
-
-        output = "\n\n".join(sections)
-        return output
-
-    def process_consequent(self, this_formula, depth_id, time):
-        if isinstance(this_formula, Eventually):
-            output = self.process_eventually_consequent(this_formula, depth_id)
-            if self.is_consequent_exception:
-                output += "\n\n"
-                output += self.root_consequent_exception_boilerplate(time="T2")
+                antecedent, consequent = None, this_formula
+        sections = self._antecedent(antecedent)
+        if isinstance(consequent, Eventually):
+            sections += self._response_consequent(consequent)
         else:
-            output = self.process_dnf_consequent(this_formula, depth_id, time)
-            if self.is_consequent_exception:
-                output += "\n\n"
-                output += self.consequent_exception_boilerplate(time=time)
-        return output
+            sections += self._invariant_consequent(consequent)
+        return "\n\n".join(sections)
 
-    def process_dnf_consequent(self, this_formula, depth_id, time):
-        assert not isinstance(this_formula, Eventually)
-        output = ""
-        disjunction = get_disjuncts_from_disjunction(this_formula)
-        root_id = 0
-        for disjunct in disjunction:
-            output += "\n\n"
-            ops_consequent_roots: Dict[str, List[LTLFormula]] = reformat_conjunction_to_op_atom_conjunction(disjunct)
-            output += self.consequent_boilerplate(time=time, ops=ops_consequent_roots.keys(), depth_id=depth_id, start_root_id=root_id)
-            if time != 0 and self.is_eventually_exception:
-                output += "\n\n"
-                ops = ["eventually"] * len(ops_consequent_roots)
-                output += self.consequent_boilerplate(time=time, ops=ops, depth_id=depth_id, start_root_id=root_id)
-            for i, (op, atoms) in enumerate(ops_consequent_roots.items()):
-                output += "\n\n"
-                output += self.root_consequent_holds_for_op(op, atoms, depth_id, root_id + i)
-            root_id += len(ops_consequent_roots)
-        return output
+    def _antecedent(self, antecedent: Optional[LTLFormula]) -> List[str]:
+        assert not isinstance(antecedent, Eventually)
+        if antecedent is None:
+            return [self._conj_rule("antecedent", {}, (1,), "T", self._antecedent_guard((1,), "T"))]
+        return self._side("antecedent", antecedent, time="T", exception=self.is_antecedent_exception)
 
-    def process_eventually_consequent(self, this_formula, depth_id):
-        assert isinstance(this_formula, Eventually)
-        output = ""
-        disjunction = get_disjuncts_from_disjunction(this_formula.formula)
-        output += "\n\n"
-        output += self.consequent_boilerplate(time="T", ops=["eventually"], depth_id=depth_id, start_root_id=0)
-        root_id = 0
-        for disjunct in disjunction:
-            output += "\n\n"
-            ops_consequent_roots: Dict[str, List[LTLFormula]] = reformat_conjunction_to_op_atom_conjunction(disjunct)
-            ops = ops_consequent_roots.keys()
-            output += self.format_boilerplate_inner_root_consequent_holds(ops=ops, depth_id=depth_id, i=0, start_root_id=root_id)
-            output = output.replace(",\n\tev_temp_op({name})","")
-            for i, (op, atoms) in enumerate(ops_consequent_roots.items()):
-                output += "\n\n"
-                output += self.root_consequent_holds_for_op(op, atoms, depth_id + 1, root_id + i)
-            root_id += len(ops_consequent_roots)
-        return output
+    def _antecedent_guard(self, path, time) -> List[str]:
+        if not self.is_antecedent_exception:
+            return []
+        return [f"not antecedent_exception({{name}},{path_term(path)},{time},S)"]
+
+    def _side(self, side: str, formula: LTLFormula, time, exception: bool) -> List[str]:
+        """Definitions translation_of_phi_dnf and translation_of_phi_conj, item 1."""
+        sections = []
+        for i, disjunct in enumerate(get_disjuncts_from_disjunction(formula), 1):
+            parts = reformat_conjunction_to_op_atom_conjunction(disjunct)
+            guard = self._antecedent_guard((i,), time) if exception else []
+            sections.append(self._conj_rule(side, parts, (i,), time, guard))
+            sections += self._part_roots(side, parts, (i,))
+        return sections
+
+    def _invariant_consequent(self, consequent: LTLFormula) -> List[str]:
+        """Definition translation_of_phi_conj_for_learning, item 2, over a phi^dnf."""
+        sections = []
+        for i, disjunct in enumerate(get_disjuncts_from_disjunction(consequent), 1):
+            parts = reformat_conjunction_to_op_atom_conjunction(disjunct)
+            if not self.is_eventually_exception:
+                sections.append(self._conj_rule("consequent", parts, (i,), "T", []))
+                sections += self._part_roots("consequent", parts, (i,))
+                continue
+            sections.append(self._conj_rule("consequent", parts, (i,), "T", ["not ev_temp_op({name})"]))
+            sections.append(_rule("consequent_holds({name},T,S)", [
+                "trace(S)", "timepoint(T,S)",
+                f"root_consequent_holds(eventually,{{name}},{path_term((i,))},T,S)",
+                "ev_temp_op({name})"]))
+            sections.append(self._conj_root("consequent", parts, (i,)))
+            sections += self._part_roots("consequent", parts, (i,))
+        if self.is_consequent_exception:
+            # Definition translation_of_the_consequent_exception, item 1
+            sections.append(_rule("consequent_holds({name},T,S)", [
+                "trace(S)", "timepoint(T,S)", "consequent_exception({name},T,S)", "not ev_temp_op({name})"]))
+        return sections
+
+    def _response_consequent(self, consequent: Eventually) -> List[str]:
+        """Definitions translation_of_phi_res and translation_of_phi_res_for_learning."""
+        sections = []
+        for i, disjunct in enumerate(get_disjuncts_from_disjunction(consequent.formula), 1):
+            parts = reformat_conjunction_to_op_atom_conjunction(disjunct)
+            sections.append(_rule("consequent_holds({name},T,S)", [
+                "trace(S)", "timepoint(T,S)",
+                f"root_consequent_holds(eventually,{{name}},{path_term((i,))},T,S)"]))
+            sections.append(self._conj_root("consequent", parts, (i,)))
+            sections += self._part_roots("consequent", parts, (i,))
+        if self.is_consequent_exception:
+            # Definition translation_of_the_consequent_exception, items 2 and 3
+            sections.append(_rule("consequent_holds({name},T,S)", [
+                "trace(S)", "timepoint(T,S)",
+                f"root_consequent_holds(eventually,{{name}},{path_term(EXCEPTION_PATH)},T,S)"]))
+            sections.append(_rule(f"root_consequent_holds(OP,{{name}},{path_term(EXCEPTION_PATH)},T1,S)",
+                                  _op_body() + ["consequent_exception({name},T2,S)"]))
+        return sections
+
+    def _conj_rule(self, side, parts, path, time, guard) -> str:
+        """Definition translation_of_phi_conj, item 1. Parts equal to top have no root atom."""
+        body = ["trace(S)", f"timepoint({time},S)"] + _root_atoms(side, parts, path, time) + list(guard)
+        return _rule(f"{side}_holds({{name}},{time},S)", body)
+
+    def _conj_root(self, side, parts, path) -> str:
+        """Definition translation_of_phi_conj, item 2, without the rules of its parts."""
+        return _rule(f"root_{side}_holds(OP,{{name}},{path_term(path)},T1,S)",
+                     _op_body() + _root_atoms(side, parts, path, "T2"))
+
+    def _part_roots(self, side, parts, path) -> List[str]:
+        """Definition translation_of_phi_ca, once per part that is not top."""
+        sections = []
+        for op, atoms in parts.items():
+            part_path = path + (PART_INDEX[op],)
+            if op == "not_prev":
+                sections += self._not_prev_roots(side, atoms, part_path)
+            else:
+                sections.append(_rule(f"root_{side}_holds(OP,{{name}},{path_term(part_path)},T1,S)",
+                                      _op_body() + [self.format_exp(atom) for atom in atoms if not isinstance(atom, Top)]))
+        return sections
+
+    def _not_prev_roots(self, side, atoms, path) -> List[str]:
+        # !Prev(x): true, vacuously, at the trace's first timepoint, and at any
+        # later timepoint true iff x did not hold at the predecessor.
+        [literal] = atoms
+        negated = negate_literal(literal)
+        head = f"root_{side}_holds(not_prev,{{name}},{path_term(path)},T1,S)"
+        return [_rule(head, ["trace(S)", "timepoint(T1,S)", "not prev_timepoint_exists(T1,S)"]),
+                _rule(head, ["trace(S)", "timepoint(T1,S)", "timepoint(T2,S)",
+                             "timepoint_of_op(prev,T1,T2,S)", self.format_exp(negated)])]
 
     def format_exp(self, this_formula: LTLFormula) -> str:
-        assert not isinstance(this_formula, Globally)
+        """Definition translation_of_phi_a."""
         match this_formula:
             case AtomicProposition(name=name, value=value):
                 if value is True:
@@ -136,233 +190,24 @@ class ASPExceptionFormatter(ILTLFormatter):
                     raise ValueError(f"Unsupported value for atomic proposition: {value}")
             case Not(formula=formula):
                 if isinstance(formula, AtomicProposition):
-                    # A negated copy, never a flip in place. This used to do
-                    # `formula.value = not formula.value`, mutating the atom the
-                    # specification is built from - so formatting the same
-                    # `Not(atom)` twice flipped it back, and every other
-                    # occurrence came out with the wrong polarity.
-                    #
-                    # Measured on elevator's floor_mutual_exclusion,
-                    # `G(!(fl&fm) & !(fl&fu) & !(fm&fu))`, which normalises to
-                    # eight disjuncts of negated atoms. The encoding alternated
-                    # with a period of four - disjuncts 0 and 4 correct,
-                    # 1,2,3,5,6,7 wrong - because the shared atoms were being
-                    # flipped once per occurrence. A state with two floors true
-                    # was reported as violating nothing.
                     return self.format_exp(negate_literal(formula))
-                else:
-                    raise ValueError("Not operator not supported for this formula")
-            case And(left=lhs, right=rhs):
-                ops_atoms = reformat_conjunction_to_op_atom_conjunction(this_formula)
-                output = self.format_boilerplate_holds(ops_atoms)
-                for i, (_, atoms) in enumerate(ops_atoms.items()):
-                    output += "\n\n"
-                    output += self.format_boilerplate_root_consequent_holds(atoms, 0, i)
-                return output
-            case Or(left=lhs, right=rhs):
-                return f"({self.format(lhs)}|{self.format(rhs)})"
-            case Implies(left=lhs, right=rhs):
-                antecedent = complete_implication_part(self.format(lhs), "antecedent")
-                consequent = complete_implication_part(self.format(rhs), "consequent")
-
-                return f"{antecedent}\n\n{consequent}"
-            case Next(formula=formula):
-                ops_atoms = reformat_conjunction_to_op_atom_conjunction(this_formula)
-                output = self.format_boilerplate_holds(ops_atoms)
-                for i, (_, atoms) in enumerate(ops_atoms.items()):
-                    output += "\n\n"
-                    output += self.format_boilerplate_root_consequent_holds(atoms, 0, i)
-                return output
-            case Prev(formula=formula):
-                ops_atoms = reformat_conjunction_to_op_atom_conjunction(this_formula)
-                output = self.format_boilerplate_holds(ops_atoms)
-                for i, (_, atoms) in enumerate(ops_atoms.items()):
-                    output += "\n\n"
-                    output += self.format_boilerplate_root_consequent_holds(atoms, 0, i)
-                return output
-            case Eventually(formula=formula):
-                ops_atoms = reformat_conjunction_to_op_atom_conjunction(this_formula)
-                output = self.format_boilerplate_holds(ops_atoms)
-                for i, (_, atoms) in enumerate(ops_atoms.items()):
-                    output += "\n\n"
-                    output += self.format_boilerplate_root_consequent_holds(atoms, 0, i)
-                return output.replace("{implication_type}", "consequent")
-            case Globally(formula=formula):
-                if isinstance(formula, Eventually):
-                    return f"G{self.format(formula)}"
-                return f"G({self.format(formula)})"
-            case Top():
-                return ""
+                raise ValueError("Not operator not supported for this formula")
             case Bottom():
-                return None
+                return "false"
             case _:
                 raise NotImplementedError(f"Formatter not implemented for: {type(this_formula)}")
 
-    @staticmethod
-    def format_boilerplate_holds(ops_atoms):
-        output = f"{{implication_type}}_holds({{name}},T,S):-\n"
-        output += "\ttrace(S),\n"
-        output += "\ttimepoint(T,S),\n"
-        output += "\tnot weak_timepoint(T,S)"
-        for i, (op, atoms) in enumerate(ops_atoms.items()):
-            output += f",\n\troot_{{implication_type}}_holds({op},{{name}},{i},T,S)"
-        output += "."
-        return output
 
-    def format_boilerplate_root_antecedent_holds(self, atoms, i):
-        # PARTIAL FIX - see docs/session-notes/2026-07-23-next-antecedent-prev-consequent-asp-gaps.md
-        # not weak_timepoint(T2,S): the synthetic boundary timepoint is what lets an
-        # unresolved consequent-side Next/Eventually get the benefit of the doubt at
-        # trace truncation (both holds_at and not_holds_at are true there). Reused
-        # for an antecedent, that same trick unconditionally satisfies e.g. next(x)
-        # at the trace's last real timepoint regardless of actual data, manufacturing
-        # a violation that isn't really in the trace. Excluding T2=weak here makes
-        # that antecedent branch simply fail to derive at the boundary instead - a
-        # no-op for current/prev (T2 can never be the synthetic timepoint for those).
-        output = f"root_antecedent_holds(OP,{{name}},{i},T1,S):-\n"
-        output += "\ttrace(S),\n"
-        output += "\ttimepoint(T1,S),\n"
-        output += "\ttimepoint(T2,S),\n"
-        output += "\tnot weak_timepoint(T2,S),\n"
-        output += "\ttemporal_operator(OP),\n"
-        output += "\ttimepoint_of_op(OP,T1,T2,S)"
-        for atom in atoms:
-            output += f",\n\t{self.format_exp(atom)}"
-        output += "."
-        return output
+def _rule(head: str, body: List[str]) -> str:
+    return head + ":-\n\t" + ",\n\t".join(body) + "."
 
-    def format_boilerplate_root_consequent_holds(self, atoms, depth_id, i):
-        output = f"root_consequent_holds(OP,{{name}},{depth_id},{i},T1,S):-\n"
-        output += "\ttrace(S),\n"
-        output += "\ttimepoint(T1,S),\n"
-        output += "\ttimepoint(T2,S),\n"
-        output += "\ttemporal_operator(OP),\n"
-        output += "\ttimepoint_of_op(OP,T1,T2,S)"
-        for atom in atoms:
-            output += f",\n\t{self.format_exp(atom)}"
-        output += "."
-        return output
 
-    def format_boilerplate_root_antecedent_holds_not_prev(self, atoms, i):
-        # !Prev(x): true, vacuously, at the trace's first timepoint (no
-        # predecessor to have a real value); at any later timepoint, true iff
-        # x did not hold at the predecessor. See the truth table in
-        # docs/session-notes/2026-07-23-next-antecedent-prev-consequent-asp-gaps.md.
-        # Two rules sharing one head - the disjunctive-definition style already
-        # used for weak_timepoint in files/background_knowledge.txt.
-        [literal] = atoms
-        negated = negate_literal(literal)
-        vacuous_branch = (
-            f"root_antecedent_holds(not_prev,{{name}},{i},T1,S):-\n"
-            "\ttrace(S),\n"
-            "\ttimepoint(T1,S),\n"
-            "\tnot prev_timepoint_exists(T1,S)."
-        )
-        real_branch = (
-            f"root_antecedent_holds(not_prev,{{name}},{i},T1,S):-\n"
-            "\ttrace(S),\n"
-            "\ttimepoint(T1,S),\n"
-            "\ttimepoint(T2,S),\n"
-            "\ttimepoint_of_op(prev,T1,T2,S),\n"
-            f"\t{self.format_exp(negated)}."
-        )
-        return f"{vacuous_branch}\n\n{real_branch}"
+def _op_body() -> List[str]:
+    return ["trace(S)", "timepoint(T1,S)", "timepoint(T2,S)", "temporal_operator(OP)", "timepoint_of_op(OP,T1,T2,S)"]
 
-    def format_boilerplate_root_consequent_holds_not_prev(self, atoms, depth_id, i):
-        # Consequent-side twin of format_boilerplate_root_antecedent_holds_not_prev -
-        # same truth table, same two-rules-one-head shape.
-        [literal] = atoms
-        negated = negate_literal(literal)
-        vacuous_branch = (
-            f"root_consequent_holds(not_prev,{{name}},{depth_id},{i},T1,S):-\n"
-            "\ttrace(S),\n"
-            "\ttimepoint(T1,S),\n"
-            "\tnot prev_timepoint_exists(T1,S)."
-        )
-        real_branch = (
-            f"root_consequent_holds(not_prev,{{name}},{depth_id},{i},T1,S):-\n"
-            "\ttrace(S),\n"
-            "\ttimepoint(T1,S),\n"
-            "\ttimepoint(T2,S),\n"
-            "\ttimepoint_of_op(prev,T1,T2,S),\n"
-            f"\t{self.format_exp(negated)}."
-        )
-        return f"{vacuous_branch}\n\n{real_branch}"
 
-    def root_antecedent_holds_for_op(self, op, atoms, i):
-        if op == "not_prev":
-            return self.format_boilerplate_root_antecedent_holds_not_prev(atoms, i)
-        return self.format_boilerplate_root_antecedent_holds(atoms, i)
-
-    def root_consequent_holds_for_op(self, op, atoms, depth_id, i):
-        if op == "not_prev":
-            return self.format_boilerplate_root_consequent_holds_not_prev(atoms, depth_id, i)
-        return self.format_boilerplate_root_consequent_holds(atoms, depth_id, i)
-
-    def format_boilerplate_inner_root_consequent_holds(self, ops, depth_id, i, start_root_id):
-        output = f"root_consequent_holds(OP,{{name}},{depth_id},{i},T1,S):-\n"
-        output += "\ttrace(S),\n"
-        output += "\ttimepoint(T1,S),\n"
-        output += "\ttimepoint(T2,S),\n"
-        output += "\ttemporal_operator(OP),\n"
-        output += "\ttimepoint_of_op(OP,T1,T2,S)"
-        if ops is not None:
-            for i, op in enumerate(ops):
-                output += f",\n\troot_consequent_holds({op},{{name}},{depth_id + 1},{start_root_id + i},T2,S)"
-        output += "."
-        return output
-
-    def antecedent_boilerplate(self, time, ops, antecedent_id, start_root_id=0):
-        output = f"""\
-antecedent_holds({{name}},{time},S):-
-\ttrace(S),
-\ttimepoint({time},S),
-\tnot weak_timepoint({time},S)\
-"""
-        if ops is not None:
-            for i, op in enumerate(ops):
-                output += f",\n\troot_antecedent_holds({op},{{name}},{start_root_id + i},{time},S)"
-        if self.is_antecedent_exception:
-            output += f",\n\tnot antecedent_exception({{name}},{antecedent_id},{time},S)"
-        return f"{output}."
-
-    def consequent_boilerplate(self, time, ops, depth_id, start_root_id=0):
-        output = f"""\
-consequent_holds({{name}},{time},S):-
-\ttrace(S),
-\ttimepoint({time},S),
-\tnot weak_timepoint({time},S)\
-"""
-        if ops is not None:
-            for i, op in enumerate(ops):
-                output += f",\n\troot_consequent_holds({op},{{name}},{depth_id},{start_root_id + i},{time},S)"
-        if time != 0 and self.is_eventually_exception:
-            if "eventually" not in ops:
-                output += f",\n\tnot ev_temp_op({{name}})"
-            else:
-                output += f",\n\tev_temp_op({{name}})"
-        return f"{output}."
-
-    def consequent_exception_boilerplate(self, time):
-        return f"""\
-consequent_holds({{name}},{time},S):-
-\ttrace(S),
-\ttimepoint({time},S),
-\tnot weak_timepoint({time},S),
-\tconsequent_exception({{name}},{time},S).\
-"""
-
-    def root_consequent_exception_boilerplate(self, time):
-        depth_id = 0
-        i = 0
-        output = f"root_consequent_holds(OP,{{name}},{depth_id},{i},T1,S):-\n"
-        output += "\ttrace(S),\n"
-        output += "\ttimepoint(T1,S),\n"
-        output += "\ttimepoint(T2,S),\n"
-        output += "\ttemporal_operator(OP),\n"
-        output += "\ttimepoint_of_op(OP,T1,T2,S),"
-        output += f"\n\tconsequent_exception({{name}},{time},S)."
-        return output
+def _root_atoms(side, parts, path, time) -> List[str]:
+    return [f"root_{side}_holds({op},{{name}},{path_term(path + (PART_INDEX[op],))},{time},S)" for op in parts]
 
 
 def reformat_conjunction_to_op_atom_conjunction(this_formula) -> Dict[str, List[LTLFormula]]:
@@ -404,27 +249,14 @@ def reformat_conjunction_to_op_atom_conjunction(this_formula) -> Dict[str, List[
                 return {"prev": inner_format["current"]}
             assert isinstance(formula, AtomicProposition) or isinstance(formula, Not) or isinstance(formula, Top) or isinstance(formula, Bottom)
             return {"prev": [formula]}
-        case Eventually(formula=formula):
-            if isinstance(formula, And):
-                inner_format = reformat_conjunction_to_op_atom_conjunction(formula)
-                assert inner_format.keys() == {"current"}
-                return {"eventually": inner_format["current"]}
-            assert isinstance(formula, AtomicProposition) or isinstance(formula, Not) or isinstance(formula, Top) or isinstance(formula, Bottom)
-            return {"eventually": [formula]}
         case Globally(formula=formula):
             raise ValueError("Implies operator not supported for this operation")
         case Top():
             return {}
         case Bottom():
-            raise ValueError("Bottom operator not supported for this operation")
-            # return {"current": [this_formula]}
+            return {"current": [this_formula]}
         case _:
             raise NotImplementedError(f"Reformatter not implemented for: {type(this_formula)}")
-
-
-def complete_implication_part(formatted_string, implication_type: str):
-    assert implication_type in ["antecedent", "consequent"]
-
 
 
 def negate_literal(literal: LTLFormula) -> LTLFormula:

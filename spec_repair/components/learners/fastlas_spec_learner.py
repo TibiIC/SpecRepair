@@ -51,6 +51,21 @@ from spec_repair.wrappers.asp_wrappers import learner_timeout
 # with the recall untouched wherever it appeared.
 _MODEB_POSITIVE = re.compile(r"#modeb\((\s*\d+\s*,\s*)?(.+?)\s*,\s*\(\s*positive\s*\)\s*\)\.")
 _MODEB_NEGATIVE = re.compile(r"#modeb\((\s*\d+\s*,\s*)?(.+?)\s*,\s*\(\s*negative\s*\)\s*\)\.")
+# An atom ILASP may use under `not`, selected by the #bias. FastLAS has no bias over
+# the sign of a mode: the declaration itself says `not`, and its parser takes no
+# recall before it ("syntax error, unexpected T_NAF"). Recall 1 goes into the #bias.
+# So do the variables: ILASP's safety forces them to be the head's, but FastLAS's
+# type guards make any variable safe, and `not holds_at_op(op,a,V2,V1)` over a fresh
+# V2 asks whether a fails anywhere, which is no temporal literal.
+_MODEB_NAF = re.compile(r"#modeb\(\s*\d+\s*,\s*((?:not_)?holds_at_op\(.+?\))\s*\)\.")
+_NAF_CONSTRAINTS = (
+    ":- in_body(neg(holds_at_op(O1,A1,_,_))), in_body(neg(holds_at_op(O2,A2,_,_))), (O1,A1) != (O2,A2).",
+    ":- in_body(neg(not_holds_at_op(O1,A1,_,_))), in_body(neg(not_holds_at_op(O2,A2,_,_))), (O1,A1) != (O2,A2).",
+    ":- in_head(antecedent_exception(_,_,V1,V2)), in_body(neg(holds_at_op(_,_,V3,V4))), (V1,V2) != (V3,V4).",
+    ":- in_head(antecedent_exception(_,_,V1,V2)), in_body(neg(not_holds_at_op(_,_,V3,V4))), (V1,V2) != (V3,V4).",
+    ":- in_head(antecedent_exception(_,_,V1,V2)), in_body(timepoint(V3,V4)), (V1,V2) != (V3,V4).",
+    ":- in_head(antecedent_exception(_,_,_,_)), not in_body(timepoint(_,_)).",
+)
 # FastLAS has no #constant directive - it errors with "Unknown token: '#'" - and
 # instead draws const(t) values from a t/1 predicate in the background knowledge.
 # Note the trailing `[ \t]*$` rather than `\s*$`: under re.MULTILINE a greedy
@@ -153,7 +168,11 @@ def _translate_bias(las: str) -> str:
         constraint = re.sub(r"\bhead\(", "in_head(", constraint)
         constraint = re.sub(r"(?<!in_)\bbody\(", "in_body(", constraint)
         constraint = constraint.replace(" == ", " = ")
+        # ILASP's naf(X) is FastLAS's neg(X) (RuleSchema.cpp in the FastLAS source).
+        constraint = re.sub(r"\bnaf\(", "neg(", constraint)
         translated.append(constraint)
+    if _MODEB_NAF.search(las):
+        translated.extend(_NAF_CONSTRAINTS)
     if not translated:
         return las[:match.start()] + las[match.end():]
     block = '#bias("\n' + "\n".join(translated) + '\n").'
@@ -177,6 +196,8 @@ def translate_ilasp_task_to_fastlas(las: str) -> str:
     4. The `#bias` block is rewritten from ILASP's `head`/`body` vocabulary into
        FastLAS's `in_head`/`in_body` - see `_translate_bias`. Untranslated it is
        silently inert and FastLAS solves an unconstrained problem.
+    5. `#modeb(1,holds_at_op(...)).` -> `#modeb(not holds_at_op(...)).`, and the
+       same for `not_holds_at_op`: the shape of an antecedent exception.
 
     Plus one *addition*: a `T/1` definition for every `var(T)` in the mode
     declarations, which FastLAS needs to ground them - see
@@ -190,6 +211,7 @@ def translate_ilasp_task_to_fastlas(las: str) -> str:
     las = _MODEB_POSITIVE.sub(lambda m: f"#modeb({m.group(1) or ''}{m.group(2)}).", las)
     las = _MODEB_NEGATIVE.sub(lambda m: f"#modeb({m.group(1) or ''}not {m.group(2)}).", las)
     las = _translate_bias(las)
+    las = _MODEB_NAF.sub(lambda m: f"#modeb(not {m.group(1)}).", las)
     type_defs = _type_definitions_for(las)
     las = _CONSTANT.sub(r"\1(\2).", las)
 
@@ -267,7 +289,8 @@ def exclusion_constraint(rule: str) -> Optional[str]:
     predicate = head.split('(')[0]
     arity = head.count(',') + 1 if '(' in head else 0
     head_pattern = f"{predicate}({','.join('_' * arity)})" if arity else predicate
-    body_terms = ", ".join(f"in_body({lit})" for lit in literals)
+    body_terms = ", ".join(
+        f"in_body(neg({lit[len('not '):]}))" if lit.startswith("not ") else f"in_body({lit})" for lit in literals)
     # The count is what keeps this from blocking supersets: without it the
     # constraint reads "never this head with at least these literals", with it
     # "never this head with exactly these literals".

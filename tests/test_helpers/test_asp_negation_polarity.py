@@ -28,7 +28,7 @@ ELEVATOR = os.path.join(CASE_STUDIES, "elevator", "original.spectra")
 def _disjunct_bodies(asp: str, formula: str):
     return {int(i): [l.strip().rstrip(",.") for l in body.splitlines() if "holds_at" in l]
             for i, body in re.findall(
-                rf"root_consequent_holds\(OP,{formula},\d+,(\d+),T1,S\):-\n(.*?)\n\n",
+                rf"root_consequent_holds\(OP,{formula},\((\d+),\d+\),T1,S\):-\n(.*?)\n\n",
                 asp, re.S)}
 
 

@@ -185,8 +185,6 @@ class SpectraSpecification(ISpecification):
         return formulas_str
 
     def _formula_to_asp_str(self, row, learning_names, for_clingo, hm: IHeuristicManager):
-        if row.when == GR1TemporalType.JUSTICE and row['name'] not in learning_names and not for_clingo:
-            return ""
         formula: GR1Formula = row.formula
         expression_string = f"%{row.type.to_asp()} -- {row['name']}\n"
         expression_string += f"%\t{formula.to_str(self._formater)}\n\n"

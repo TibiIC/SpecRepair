@@ -58,6 +58,14 @@ class Adaptation:
         # Step 5: Extract both "holds_at" and "not_holds_at" calls with first and second arguments
         holds_at_args = re.findall(r'(not_)?holds_at\((\w+),\s*(\w+)', rule)
 
+        # Step 6: an antecedent exception states the failure of a temporal literal
+        # (Definition translation_of_aw), so `not holds_at_op(op,a,..)` is recorded
+        # as the failing a=false, and `not not_holds_at_op(op,a,..)` as a=true.
+        failed_literals = [
+            (op, f"{atom}={'true' if prefix == 'not_' else 'false'}")
+            for prefix, op, atom in re.findall(r'\bnot\s+(not_)?holds_at_op\((\w+),\s*(\w+)', rule)
+        ]
+
         # Construct atom string with truth values and replaced variables
         replaced_holds_at_args = [
             (
@@ -71,5 +79,5 @@ class Adaptation:
             type=function_name,
             formula_name=name_expression,
             disjunction_index=disjunction_index,
-            atom_temporal_operators=replaced_holds_at_args
+            atom_temporal_operators=replaced_holds_at_args + failed_literals
         )

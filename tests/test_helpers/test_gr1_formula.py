@@ -136,7 +136,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='assumption2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'methane=true')]
         )
         formula.integrate(adaptation)
@@ -153,13 +153,13 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'r1=false'),
                                      ('current', 'r2=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.formatter)
-        expected_output = "G(((r1=true|r2=true)->a=true))"
+        expected_output = "G(((r1=true&r2=true)->a=true))"
         self.assertEqual(expected_output, output)
 
     def test_integrate_adaptation_to_formula_antecedent_exception_3(self):
@@ -171,7 +171,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'c=false')]
         )
         formula.integrate(adaptation)
@@ -188,7 +188,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false')]
         )
         formula.integrate(adaptation)
@@ -205,12 +205,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.formatter)
-        expected_output = "G(((b=true|(a=true&d=true))->c=true))"
+        expected_output = "G((((a=true&d=true)|b=true)->c=true))"
         self.assertEqual(expected_output, output)
 
     def test_integrate_adaptation_to_formula_antecedent_exception_6(self):
@@ -222,12 +222,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false'), ('current', 'e=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.formatter)
-        expected_output = "G((((b=true|(a=true&d=true))|(a=true&e=true))->c=true))"
+        expected_output = "G(((((a=true&d=true)&e=true)|b=true)->c=true))"
         self.assertEqual(expected_output, output)
 
     def test_integrate_adaptation_to_formula_antecedent_exception_7(self):
@@ -239,12 +239,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('next', 'd=false'), ('prev', 'e=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.formatter)
-        expected_output = "G((((b=true|(next(d=true)&PREV(a=true)))|PREV((a=true&e=true)))->c=true))"
+        expected_output = "G((((next(d=true)&PREV((a=true&e=true)))|b=true)->c=true))"
         self.assertEqual(expected_output, output)
 
     def test_integrate_adaptation_to_formula_antecedent_exception_8(self):
@@ -256,7 +256,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='assumption2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'pump=false')]
         )
         formula.integrate(adaptation)
@@ -273,7 +273,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'methane=true')]
         )
         formula.integrate(adaptation)
@@ -290,7 +290,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('prev', 'c=true')]
         )
         formula.integrate(adaptation)
@@ -307,7 +307,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true')]
         )
         formula.integrate(adaptation)
@@ -324,7 +324,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true')]
         )
         formula.integrate(adaptation)
@@ -341,7 +341,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true'), ('current', 'e=true')]
         )
         formula.integrate(adaptation)
@@ -358,7 +358,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'e=true'), ('current', 'f=true')]
         )
         formula.integrate(adaptation)
@@ -375,7 +375,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'b=true')]
         )
         formula.integrate(adaptation)
@@ -392,7 +392,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('next', 'c=true')]
         )
         formula.integrate(adaptation)
@@ -462,7 +462,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type="antecedent_exception",
             formula_name="no_car_often",
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'emergency=false')]
         )
         formula.integrate(adaptation)
@@ -490,7 +490,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type="consequent_exception",
             formula_name="no_car_often",
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'emergency=true')]
         )
         formula.integrate(adaptation)
@@ -557,7 +557,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='assumption2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'methane=true')]
         )
         formula.integrate(adaptation)
@@ -574,13 +574,13 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'r1=false'),
                                      ('current', 'r2=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G(((r1 | r2) -> a))"
+        expected_output = "G(((r1 & r2) -> a))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_antecedent_exception_3(self):
@@ -592,7 +592,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'c=false')]
         )
         formula.integrate(adaptation)
@@ -609,7 +609,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false')]
         )
         formula.integrate(adaptation)
@@ -626,12 +626,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G(((b | (a & d)) -> c))"
+        expected_output = "G((((a & d) | b) -> c))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_antecedent_exception_6(self):
@@ -643,12 +643,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=false'), ('current', 'e=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G((((b | (a & d)) | (a & e)) -> c))"
+        expected_output = "G(((((a & d) & e) | b) -> c))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_antecedent_exception_7(self):
@@ -660,12 +660,12 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='a_always',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('next', 'd=false'), ('prev', 'e=false')]
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G((((X(b) | (X(X(d)) & a)) | (a & e)) -> X(c)))"
+        expected_output = "G((((X(X(d)) & (a & e)) | X(b)) -> X(c)))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_antecedent_exception_8(self):
@@ -677,7 +677,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='antecedent_exception',
             formula_name='assumption2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'pump=false')]
         )
         formula.integrate(adaptation)
@@ -694,7 +694,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'methane=true')]
         )
         formula.integrate(adaptation)
@@ -711,7 +711,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('prev', 'c=true')]
         )
         formula.integrate(adaptation)
@@ -728,7 +728,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true')]
         )
         formula.integrate(adaptation)
@@ -745,7 +745,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true')]
         )
         formula.integrate(adaptation)
@@ -762,7 +762,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'd=true'), ('current', 'e=true')]
         )
         formula.integrate(adaptation)
@@ -779,7 +779,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'e=true'), ('current', 'f=true')]
         )
         formula.integrate(adaptation)
@@ -796,7 +796,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'b=true')]
         )
         formula.integrate(adaptation)
@@ -813,7 +813,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type='consequent_exception',
             formula_name='consequent2_1',
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('next', 'c=true')]
         )
         formula.integrate(adaptation)
@@ -883,7 +883,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type="antecedent_exception",
             formula_name="no_car_often",
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'emergency=false')]
         )
         formula.integrate(adaptation)
@@ -911,7 +911,7 @@ class TestGR1Formula(TestCase):
         adaptation = Adaptation(
             type="consequent_exception",
             formula_name="no_car_often",
-            disjunction_index=0,
+            disjunction_index=1,
             atom_temporal_operators=[('current', 'emergency=true')]
         )
         formula.integrate(adaptation)
