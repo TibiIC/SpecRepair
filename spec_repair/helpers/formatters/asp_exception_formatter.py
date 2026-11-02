@@ -1,5 +1,5 @@
 """
-The translation functions T and T' of Chapter 5 (thesis ce12483), for one formula.
+The translation functions T and T' of Chapter 5 (thesis 2/11/2026), for one formula.
 
 T  (Section 5.1): `format` with every is_*_exception flag off.
 T' (Section 5.2): `format` with the flags of the operators being learned on. Each
@@ -10,8 +10,12 @@ that is not being learned gives an equivalent program.
 Identifier paths (Definition identifier_paths): the i-th disjunct of a side has the
 path i, numbered from 1, and its previous, current and next parts the paths (i,0),
 (i,1) and (i,2). The path 0 of a consequent is reserved for the exception of a
-response (Definition translation_of_the_consequent_exception). Rules of parts equal
-to top are left out, as they are inert.
+response (Definition translation_of_phi_res_for_learning). Rules of parts equal to
+top are left out, as they are inert.
+
+An antecedent is read strongly: its root rules never read the weak time point, so a
+next part fails at the last observed time point, and a formula is only triggered by
+what has been observed. A consequent stays weak.
 
 One extension to the grammar of Definition production_rules_for_gr1_formulas:
 !PREV(x). The grammar has no negated previous literal, and !PREV(x) is not PREV(!x)
@@ -30,6 +34,11 @@ from spec_repair.util.ltl_formula_util import get_disjuncts_from_disjunction, is
 
 PART_INDEX = {"prev": 0, "current": 1, "next": 2, "not_prev": 3}
 EXCEPTION_PATH = (0,)
+
+
+def _observed_only(side: str) -> List[str]:
+    """Definition translation_of_phi_ca: the strong reading of an antecedent."""
+    return ["not weak_timepoint(T2,S)"] if side == "antecedent" else []
 
 
 def path_term(path: Tuple[int, ...]) -> str:
@@ -122,7 +131,7 @@ class ASPExceptionFormatter(ILTLFormatter):
             sections.append(self._conj_root("consequent", parts, (i,)))
             sections += self._part_roots("consequent", parts, (i,))
         if self.is_consequent_exception:
-            # Definition translation_of_the_consequent_exception, item 1
+            # Definition translation_of_phi_inv_for_learning
             sections.append(_rule("consequent_holds({name},T,S)", [
                 "trace(S)", "timepoint(T,S)", "consequent_exception({name},T,S)", "not ev_temp_op({name})"]))
         return sections
@@ -138,7 +147,7 @@ class ASPExceptionFormatter(ILTLFormatter):
             sections.append(self._conj_root("consequent", parts, (i,)))
             sections += self._part_roots("consequent", parts, (i,))
         if self.is_consequent_exception:
-            # Definition translation_of_the_consequent_exception, items 2 and 3
+            # Definition translation_of_phi_res_for_learning, its i=0
             sections.append(_rule("consequent_holds({name},T,S)", [
                 "trace(S)", "timepoint(T,S)",
                 f"root_consequent_holds(eventually,{{name}},{path_term(EXCEPTION_PATH)},T,S)"]))
@@ -165,7 +174,8 @@ class ASPExceptionFormatter(ILTLFormatter):
                 sections += self._not_prev_roots(side, atoms, part_path)
             else:
                 sections.append(_rule(f"root_{side}_holds(OP,{{name}},{path_term(part_path)},T1,S)",
-                                      _op_body() + [self.format_exp(atom) for atom in atoms if not isinstance(atom, Top)]))
+                                      _op_body() + [self.format_exp(atom) for atom in atoms if not isinstance(atom, Top)]
+                                      + _observed_only(side)))
         return sections
 
     def _not_prev_roots(self, side, atoms, path) -> List[str]:
@@ -176,7 +186,7 @@ class ASPExceptionFormatter(ILTLFormatter):
         head = f"root_{side}_holds(not_prev,{{name}},{path_term(path)},T1,S)"
         return [_rule(head, ["trace(S)", "timepoint(T1,S)", "not prev_timepoint_exists(T1,S)"]),
                 _rule(head, ["trace(S)", "timepoint(T1,S)", "timepoint(T2,S)",
-                             "timepoint_of_op(prev,T1,T2,S)", self.format_exp(negated)])]
+                             "timepoint_of_op(prev,T1,T2,S)", self.format_exp(negated)] + _observed_only(side))]
 
     def format_exp(self, this_formula: LTLFormula) -> str:
         """Definition translation_of_phi_a."""

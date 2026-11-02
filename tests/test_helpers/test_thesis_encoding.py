@@ -132,11 +132,17 @@ class TestTranslationOfFormulas(unittest.TestCase):
                 for t in tr.points():
                     self.assertEqual(tr.holds(f, t), f"holds({name},{t},{TRACE})" in model, (states, formula_str(f), t))
 
-    def test_next_is_weak_in_an_antecedent(self):
-        """A next at the last observed time point reaches the weak time point on both sides."""
+    def test_next_is_strong_in_an_antecedent(self):
+        """A next at the last observed time point fails, so the formula is not triggered."""
         f = F("inv", (Conj((), (), (("a", True),)),), (Conj((), (("b", True),), ()),))
         model = solve(program(spec_of([("f0", f)]), trace_list_to_asp_form(trace_lines([frozenset()]))))
-        self.assertNotIn(f"holds(f0,0,{TRACE})", model)
+        self.assertIn(f"holds(f0,0,{TRACE})", model)
+
+    def test_next_is_weak_in_a_consequent(self):
+        """A next at the last observed time point reaches the weak time point, and holds."""
+        f = F("inv", (Conj((), (("b", True),), ()),), (Conj((), (), (("a", True),)),))
+        model = solve(program(spec_of([("f0", f)]), trace_list_to_asp_form(trace_lines([frozenset({"b"})]))))
+        self.assertIn(f"holds(f0,0,{TRACE})", model)
 
 
 class TestHypotheses(unittest.TestCase):

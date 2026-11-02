@@ -28,9 +28,13 @@ class Fin:
     def dnf(s,t,d): return any(s.conj(t,c) for c in d)
     def ev(s,t,d):
         return any(any(s.conj(u,c) for u in range(t,s.n)) or s.weak(c) for c in d)
+    def conj_s(s,t,c):
+        # the strong reading of an antecedent: a next part needs an observed successor
+        return ((not c.prev) or (t>0 and part_sat(s.st,t-1,c.prev))) and part_sat(s.st,t,c.cur) and \
+          ((not c.nxt) or (t<s.n-1 and part_sat(s.st,t+1,c.nxt)))
     def holds(s,f,t):
         if f.kind=='ini': return t!=0 or s.dnf(0,f.cq)
-        a=s.dnf(t,f.ant)
+        a=any(s.conj_s(t,c) for c in f.ant)
         return (not a) or (s.ev(t,f.cq) if f.kind=='res' else s.dnf(t,f.cq))
     def points(s): return list(range(s.n))
 class Lasso:
