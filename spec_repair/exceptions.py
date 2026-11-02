@@ -1,3 +1,5 @@
+from typing import Optional
+
 class NoViolationException(Exception):
     pass
 
@@ -87,6 +89,10 @@ class SolverInvocationError(RuntimeError):
     assumption" - a claim about the specification, made because a shared library
     was missing.
     """
+
+    def __init__(self, message: str, returncode: Optional[int] = None):
+        super().__init__(message)
+        self.returncode = returncode
 
 
 class EquivalenceUndecided(Exception):

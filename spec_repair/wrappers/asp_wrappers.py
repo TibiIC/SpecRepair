@@ -169,6 +169,10 @@ def run_clingo(asp: str, n_models: int = 1) -> list[str]:
     return output
 
 
+SIGSEGV_EXIT = -11
+ILASP_SEGFAULT_RETRIES = 50
+
+
 def run_ILASP_raw(las_file, pylasp_integrated=False):
     """
     Runs ILASP on output from encode_ILASP.
@@ -188,9 +192,29 @@ def run_ILASP_raw(las_file, pylasp_integrated=False):
     # Both solvers exit 0 on success and 1 on a malformed task; FastLAS exits
     # 255 on a missing file. UNSATISFIABLE is exit 0 for both - a verdict, and
     # the FastLAS enumeration depends on receiving it rather than an exception.
-    output = run_subprocess(cmd, timeout=learner_timeout(), ok_returncodes=(0,))
+    output = _run_learner(cmd)
     error_check_ILASP_output(output)
     return output
+
+
+def _run_learner(cmd) -> str:
+    """
+    Run the learner, running ILASP again if it segfaults.
+    ILASP 4.4.0 segfaults on about one run in ten of some tasks when pinned to
+    one CPU, as the Slurm searches are, and on none of 452 unpinned runs of the
+    same task. A crash leaves no output, and the runs that finish give the same
+    answer, so another run cannot change a result. Measured 2026-11-02, after it
+    ended 11 searches early. FastLAS has not been seen to do this and is left
+    alone.
+    """
+    for attempt in range(1, ILASP_SEGFAULT_RETRIES + 1):
+        try:
+            return run_subprocess(cmd, timeout=learner_timeout(), ok_returncodes=(0,))
+        except SolverInvocationError as e:
+            if FASTLAS or e.returncode != SIGSEGV_EXIT:
+                raise
+            print(f"ILASP segfault, run {attempt} of {ILASP_SEGFAULT_RETRIES}", flush=True)
+    return run_subprocess(cmd, timeout=learner_timeout(), ok_returncodes=(0,))
 
 
 def learner_timeout() -> int:

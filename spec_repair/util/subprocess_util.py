@@ -50,7 +50,8 @@ def run_subprocess(cmd, encoding: str = 'utf-8', suppress=False, timeout=-1,
             f"{cmd[0] if cmd else 'command'} exited {p.returncode} "
             f"(expected one of {sorted(ok_returncodes)}).\n"
             f"stderr: {detail[:500] or '(empty)'}\n"
-            f"stdout: {output.strip()[:300] or '(empty)'}")
+            f"stdout: {output.strip()[:300] or '(empty)'}",
+            returncode=p.returncode)
     return output
 
 
