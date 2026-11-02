@@ -72,7 +72,7 @@ class OptimisingSpecLearner(ILearner):
     ) -> List[Tuple[SpectraSpecification, RepairData]]:
         self._ilp_depth = data.learning_steps
         try:
-            possible_adaptations: List[List[Adaptation]] = self.find_possible_adaptations(spec, data.trace, data.counter_traces, data.learning_type)
+            possible_adaptations: List[List[Adaptation]] = self.find_possible_adaptations(spec, _step_trace(data), data.counter_traces, data.learning_type)
             if self._hm:
                 possible_adaptations = self._hm.select_possible_learning_adaptations(possible_adaptations)
             new_specs = []
@@ -259,6 +259,18 @@ class OptimisingSpecLearner(ILearner):
             if deadlock_required and not violation_ct:
                 raise DeadlockRequiredException("Violation trace is not violating! Deadlock completion is required.")
         return violations
+
+
+def _step_trace(data: RepairData) -> List[str]:
+    """
+    Definition partial_interpretations_of_an_adaptation_step: an assumption step
+    takes its examples from the violation trace, and a guarantee step from its
+    counter-plays alone. A guarantee step with no counter-play yet still has the
+    trace to go on.
+    """
+    if data.learning_type == Learning.GUARANTEE_WEAKENING and data.counter_traces:
+        return []
+    return data.trace
 
 
 def filter_useful_adaptations(potential_adaptations: List[Tuple[int, List[Adaptation]]]) -> List[List[Adaptation]]:

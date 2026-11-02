@@ -37,10 +37,19 @@ class LearningTypeSpecMitigator(IMitigator):
             learned_spec: SpectraSpecification,
             counter_argument
     ) -> Tuple[ISpecification, RepairData]:
+        """
+        Algorithm learn_step: an unrealisable candidate moves on to a guarantee step
+        on that candidate, whose examples are the latest counter-plays only. The
+        operators are additive, so the earlier counter-plays still pass.
+
+        Without a guarantee side (the assumption_only preset), the branch stays on
+        assumptions and the counter-play becomes an exclusion.
+        """
         new_data = deepcopy(data)
-        new_data.counter_traces.append(counter_argument)
         new_data.spec_history.append(deepcopy(learned_spec))
-        if data.learning_type == Learning.ASSUMPTION_WEAKENING:
+        if Learning.GUARANTEE_WEAKENING not in self._mitigation_strategies:
+            new_data.counter_traces.append(counter_argument)
             return spec, new_data
-        else:
-            return learned_spec, new_data
+        new_data.learning_type = Learning.GUARANTEE_WEAKENING
+        new_data.counter_traces = [counter_argument]
+        return learned_spec, new_data
