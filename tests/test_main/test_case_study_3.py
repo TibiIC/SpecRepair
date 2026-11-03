@@ -42,7 +42,8 @@ import re
 from typing import List
 
 from main.bfs_repair_orchestrator import BFSRepairOrchestrator
-from main.bfs_repair_orchestrator_builder import BFSRepairOrchestratorBuilder, learner_from_env
+from main.bfs_repair_orchestrator_builder import BFSRepairOrchestratorBuilder, learner_from_env, \
+    search_from_env, BFS_SEARCH
 from spec_repair.components.repair_data import RepairData
 from spec_repair.enums import Learning
 from spec_repair.model.spectra_specification import SpectraSpecification
@@ -87,6 +88,9 @@ class TestCaseStudy3(BaseTestCase):
         cls.date_str = run_date_str()
         cls.learner = learner_from_env()
         cls.learner_suffix = learner_suffix(cls.learner)
+        cls.search = search_from_env()
+        # The BFS keeps the directory names every earlier sweep used.
+        cls.search_suffix = "" if cls.search == BFS_SEARCH else f"_{cls.search}"
 
     def run_case_study_3_repair(self, case_study_name: str, trace_id: int,
                                  out_test_dir_name: str = None, is_debug: bool = True) -> List[str]:
@@ -101,7 +105,7 @@ class TestCaseStudy3(BaseTestCase):
         if not out_test_dir_name:
             out_test_dir_name = (f"./test_files/out/case_study_3/"
                                  f"{case_study_name}_trace{trace_id}"
-                                 f"{self.learner_suffix}_{self.date_str}")
+                                 f"{self.learner_suffix}{self.search_suffix}_{self.date_str}")
         log_file = f"{out_test_dir_name}/log.txt"
         transitions_file_path = f"{out_test_dir_name}/transitions.csv"
         os.makedirs(out_test_dir_name, exist_ok=True)
@@ -114,6 +118,7 @@ class TestCaseStudy3(BaseTestCase):
         builder = (BFSRepairOrchestratorBuilder.syntactic()
                    .enabling("INCLUDE_NEXT", "INCLUDE_PREV")
                    .using_learner(self.learner)
+                   .using_search(self.search)
                    .with_run_label(f"case_study_3 / {case_study_name} / trace {trace_id}")
                    .with_log_file(log_file)
                    .with_on_record(lambda r, idx, s, d: save_layered_graph(r._om._graph, out_test_dir_name, d.learning_steps)))

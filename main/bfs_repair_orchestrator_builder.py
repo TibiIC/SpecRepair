@@ -55,6 +55,11 @@ from spec_repair.components.learning_config import LearningConfig
 from spec_repair.loggers.progress_reporter import ProgressReporter
 from spec_repair.loggers.spec_logger import SpecLogger
 
+BFS_SEARCH = "bfs"
+OGIS_SEARCH = "ogis"
+SEARCH_NAMES = (BFS_SEARCH, OGIS_SEARCH)
+SEARCH_ENV_VAR = "SPEC_REPAIR_SEARCH"
+
 ASSUMPTION_WEAKENING = "assumption_weakening"
 GUARANTEE_WEAKENING = "guarantee_weakening"
 
@@ -76,6 +81,14 @@ LEARNER_ENV_VAR = "SPEC_REPAIR_LEARNER"
 # without editing a test.
 FASTLAS_RUNS_ENV_VAR = "SPEC_REPAIR_FASTLAS_RUNS"
 DEFAULT_FASTLAS_RUNS = 1
+
+
+def search_from_env() -> str:
+    """The search named by $SPEC_REPAIR_SEARCH, defaulting to the BFS."""
+    name = os.environ.get(SEARCH_ENV_VAR, "").strip().lower() or BFS_SEARCH
+    if name not in SEARCH_NAMES:
+        raise ValueError(f"${SEARCH_ENV_VAR}={name!r} is not a search. Use one of: {', '.join(SEARCH_NAMES)}.")
+    return name
 
 
 def learner_from_env() -> str:
@@ -152,6 +165,9 @@ class BFSRepairOrchestratorBuilder:
         # per-learner configuration existed.
         self._learner_configs: Dict[str, LearningConfig] = {}
         self._on_record: Optional[OnRecord] = None
+        # Which search runs the components: the BFS, or Chapter 4's OGIS.
+        self._search: str = BFS_SEARCH
+        self._prune_weaker_than_solutions = False
 
     # ---------------- presets ----------------
 
@@ -250,6 +266,24 @@ class BFSRepairOrchestratorBuilder:
             return self.using_fastlas(**learner_kwargs)
         raise ValueError(
             f"Unknown learner '{name}'. Use one of: {', '.join(sorted(LEARNER_NAMES))}.")
+
+    def using_search(self, name: Optional[str],
+                     prune_weaker_than_solutions: bool = False) -> "BFSRepairOrchestratorBuilder":
+        """
+        Select the search by name: `"bfs"` (the default) or `"ogis"`.
+
+        OGIS is Algorithm ogis_based_synthesis_of_preferred_degradations of
+        Chapter 4, built from the same components. `None` or an empty string
+        leaves the BFS, which is what an unset environment variable should mean.
+        """
+        if not name:
+            return self
+        key = name.strip().lower()
+        if key not in SEARCH_NAMES:
+            raise ValueError(f"Unknown search '{name}'. Use one of: {', '.join(SEARCH_NAMES)}.")
+        self._search = key
+        self._prune_weaker_than_solutions = prune_weaker_than_solutions
+        return self
 
     def enabling(self, *flags: str) -> "BFSRepairOrchestratorBuilder":
         """
@@ -399,7 +433,13 @@ class BFSRepairOrchestratorBuilder:
             learner=self._learner_kind,
         )
 
-        repairer = BFSRepairOrchestrator(
+        search_kwargs = {}
+        search_class = BFSRepairOrchestrator
+        if self._search == OGIS_SEARCH:
+            from main.ogis_repair_orchestrator import OGISRepairOrchestrator
+            search_class = OGISRepairOrchestrator
+            search_kwargs["prune_weaker_than_solutions"] = self._prune_weaker_than_solutions
+        repairer = search_class(
             learners,
             self._oracle if self._oracle is not None else SpectraGR1Oracle(),
             self._discriminator if self._discriminator is not None else SpectraDiscriminator(),
@@ -410,6 +450,7 @@ class BFSRepairOrchestratorBuilder:
             intermediate_recorder=intermediate_recorder,
             logger=logger,
             reporter=reporter,
+            **search_kwargs,
         )
 
         if self._on_record is not None:
