@@ -43,11 +43,14 @@ def main(argv=None) -> int:
     ours = [SpectraSpecification.from_file(f)
             for f in sorted(glob.glob(os.path.join(args.ours, "*.spectra")))]
     trace = read_file_lines(args.trace)
-    print(f"ours: {len(ours)} solution(s) in {args.ours}", flush=True)
+    # The same check on our side: a solution with a formula equivalent to true has,
+    # in effect, deleted that formula.
+    ours_tautological = sum(bool(tautologies(s)) for s in ours)
+    print(f"ours: {len(ours)} solution(s) in {args.ours}, {ours_tautological} with a tautology", flush=True)
     records = []
     for run in args.theirs:
         final = os.path.join(run, "final.spectra")
-        rec = {"run": run, "ours": len(ours)}
+        rec = {"run": run, "ours": len(ours), "ours_with_tautology": ours_tautological}
         if not os.path.exists(final):
             rec["verdict"] = "no_output"
         else:

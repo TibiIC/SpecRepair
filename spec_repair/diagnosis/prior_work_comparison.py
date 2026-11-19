@@ -71,11 +71,20 @@ def compare(theirs, ours: list) -> Comparison:
                        for s in ours])
 
 
+_TAUTOLOGY: dict = {}
+
+
+def is_tautology(formula: str) -> bool:
+    """Is `formula` equivalent to true? Memoised: solutions of one trace share most formulas."""
+    if formula not in _TAUTOLOGY:
+        from spec_repair.model.spectra_specification import are_equivalent
+        _TAUTOLOGY[formula] = are_equivalent(formula, "true")
+    return _TAUTOLOGY[formula]
+
+
 def tautologies(spec) -> List[str]:
     """Names of the formulas of `spec` that are equivalent to true."""
-    from spec_repair.model.spectra_specification import are_equivalent
-    return [row["name"] for _, row in spec._formulas_df.iterrows()
-            if are_equivalent(str(row["formula"]), "true")]
+    return [row["name"] for _, row in spec._formulas_df.iterrows() if is_tautology(str(row["formula"]))]
 
 
 def admits_trace(spec, trace_lines) -> Optional[bool]:
