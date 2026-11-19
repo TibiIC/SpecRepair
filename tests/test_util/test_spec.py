@@ -274,8 +274,19 @@ class TestSpec(BaseTestCase):
 
         trace_as_asp: str = trace_list_to_asp_form(trace)
         trace_as_ilasp: str = trace_list_to_ilasp_form(trace_as_asp, learning=learning)
-        self.assert_ILASP_equivalent(trace_as_ilasp, trace, trace_name, is_positive=True, timepoints=[0, 1, 2],
-                                     is_loop=True)
+        # The lasso S0 S1 (S2)^omega in the normal form of Chapter 5, Section 5.1:
+        # the prefix S0 S1 S2 ends in the state of the loop, which is time point 3,
+        # its own successor and a copy of S2.
+        facts = set(re.findall(r"^\S+\)\.$", trace_as_ilasp, flags=re.MULTILINE))
+        n = trace_name
+        expected = {f"timepoint({t},{n})." for t in range(4)} \
+            | {f"next({t + 1},{t},{n})." for t in range(3)} | {f"next(3,3,{n})."} \
+            | set(trace) - {"\n"} \
+            | {f"holds_at(highwater,3,{n}).", f"holds_at(methane,3,{n}).", f"not_holds_at(pump,3,{n})."}
+        self.assertEqual(expected - facts, set())
+        self.assertEqual({f for f in facts if f.startswith(("next(", "timepoint("))},
+                         {f for f in expected if f.startswith(("next(", "timepoint("))})
+        self.assertIn(f"#pos({{entailed({n})}},{{}},{{", trace_as_ilasp)
 
     def assert_ILASP_equivalent(self, trace_as_ilasp: str, trace: list[str], trace_name: str,
                                 is_positive: bool, timepoints: list[int], is_loop: bool = False) -> None:

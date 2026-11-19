@@ -6,6 +6,7 @@ from spec_repair.config import FASTLAS, MAX_ASP_HYPOTHESES, PROJECT_PATH
 from spec_repair.enums import ExpType
 from spec_repair.exceptions import SolverInvocationError
 from spec_repair.util.subprocess_util import run_subprocess, create_cmd
+from spec_repair.util import perf
 from spec_repair.util.asp_trace_util import run_clingo_raw
 from spec_repair.util.file_util import discard_temp_file, generate_filename, generate_temp_filename, write_to_file, read_file_lines, \
     write_file
@@ -149,6 +150,7 @@ def error_check_ILASP_output(output):
 # TODO: Make it throw the error it returns on bad returns (i.e. syntax errors)
 # TODO: check if spectra_file provided should be original version or fixed version
 # TODO: don't rename inside of function, provide exact file names and assert their existence
+@perf.timed_call("clingo")
 def run_clingo(asp: str, n_models: int = 1) -> list[str]:
     asp_file = generate_temp_filename(ext=".lp")
     write_to_file(asp_file, asp)
@@ -197,6 +199,7 @@ def run_ILASP_raw(las_file, pylasp_integrated=False):
     return output
 
 
+@perf.timed_call("learner", kind_of=lambda cmd: "fastlas" if FASTLAS else "ilasp")
 def _run_learner(cmd) -> str:
     """
     Run the learner, running ILASP again if it segfaults.

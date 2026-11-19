@@ -39,6 +39,7 @@ from spec_repair.interfaces.iheuristic_manager import IHeuristicManager
 from spec_repair.components.heuristic_managers.no_filter_heuristic_manager import NoFilterHeuristicManager
 from spec_repair.model.adaptation_learned import Adaptation
 from spec_repair.util.file_util import discard_temp_file, generate_temp_filename, write_to_file
+from spec_repair.util import perf
 from spec_repair.util.subprocess_util import create_cmd
 from spec_repair.wrappers.asp_wrappers import learner_timeout
 
@@ -317,6 +318,7 @@ def with_exclusions(las: str, constraints: List[str]) -> str:
     return las[:match.start()] + new_block + las[match.end():]
 
 
+@perf.timed_call("fastlas")
 def run_fastlas(las: str, extra_args: Tuple[str, ...] = DEFAULT_FASTLAS_ARGS) -> str:
     """
     Run FastLAS over an already-translated task and return its stdout.

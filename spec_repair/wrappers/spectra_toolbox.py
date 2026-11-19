@@ -11,6 +11,8 @@ from jpype.types import *
 
 import spec_repair.wrappers.jvm  # noqa: F401 - import side effect starts the shared JVM
 from spec_repair.components.unrealisable_core_cache import UnrealisableCoreCache
+from spec_repair.components import spectra_result_cache as _src
+from spec_repair.util import perf
 from spec_repair.enums import SimEnv
 from spec_repair.util.asp_trace_util import pRespondsToS_substitution, simplify_assignments
 from spec_repair.util.file_util import generate_temp_filename, get_line_from_file, read_file_lines, write_to_file
@@ -28,6 +30,10 @@ _UC_CACHE_ENV = "SPEC_REPAIR_UC_CACHE"
 # Swap it or call .reset() to control it; SPEC_REPAIR_UC_CACHE=0 starts it off.
 unrealisable_core_cache = UnrealisableCoreCache(
     enabled=os.environ.get(_UC_CACHE_ENV, "1").strip() != "0")
+
+# Realisability and counter-strategy answers, keyed the same way. See
+# spec_repair.components.spectra_result_cache; SPEC_REPAIR_SPECTRA_CACHE=0 turns it off.
+spectra_result_cache = _src.from_environment()
 
 
 def _bdd_package_name() -> str:
@@ -50,10 +56,22 @@ def run_all_unrealisable_cores(spectra_str: str) -> List[Set[str]]:
     core. Checked against the real tool rather than assumed - permuting the
     formulas of a two-core specification returns the same cores every time.
     """
-    return unrealisable_core_cache.lookup_or_compute(
-        canonical_spectra_text(spectra_str),
-        _bdd_package_name(),
-        lambda: _search_all_unrealisable_cores(spectra_str))
+    searched = []
+
+    def search():
+        searched.append(True)
+        return _search_all_unrealisable_cores(spectra_str)
+
+    started = perf.time.perf_counter()
+    status = "raised"
+    try:
+        cores = unrealisable_core_cache.lookup_or_compute(
+            canonical_spectra_text(spectra_str), _bdd_package_name(), search)
+        status = "ok"
+        return cores
+    finally:
+        perf.record("cores", perf.time.perf_counter() - started,
+                    cached=not searched, status=status)
 
 
 def _search_all_unrealisable_cores(spectra_str: str) -> List[Set[str]]:
@@ -189,14 +207,35 @@ def violations_in_initial_conditions(file):
     return False
 
 
+def _spectra_verdict(kind: str, file: str, options: list) -> str:
+    """
+    Run the CLI on `file` with `options`, adding `--counter-strategy` for that
+    kind, answered from `spectra_result_cache` when this exact text has been
+    asked the same question before, and counted by `perf` either way. The key
+    leaves the flag out, so that a counter-strategy run can answer a later
+    realisability query.
+    """
+    cli = ["-i", file] + (["--counter-strategy"] if kind == _src.COUNTER_STRATEGY else []) + options
+    with open(file) as f:
+        text = f.read()
+    started = perf.time.perf_counter()
+    status, cached = "raised", False
+    try:
+        output, cached = spectra_result_cache.lookup_or_compute(
+            kind, text, tuple(options), lambda: run_spectra_cli(cli))
+        status = "ok"
+        return output
+    finally:
+        perf.record(kind, perf.time.perf_counter() - started, cached=cached, status=status)
+
+
 def is_realizable(file, suppress=False):
     if violations_in_initial_conditions(file):
         print("Spectra file in wrong format for CLI realizability check: (initial conditions)")
         print(file)
         return None
     file = pRespondsToS_substitution(file)
-    args = ["-i", file] + _bdd_args()
-    output = run_spectra_cli(args)
+    output = _spectra_verdict(_src.REALISABILITY, file, _bdd_args())
     if re.search("Result: Specification is unrealizable", output):
         return False
     elif re.search("Result: Specification is realizable", output):
@@ -214,9 +253,7 @@ def synthesise_extract_counter_strategies(file):
         print(file)
         return None
     file = pRespondsToS_substitution(file)
-    args = ["-i", file, "--counter-strategy"] + _bdd_args()
-    output = run_spectra_cli(args)
-    return output
+    return _spectra_verdict(_src.COUNTER_STRATEGY, file, _bdd_args())
 
 
 def synthesise_check_realisability_only(file):
@@ -236,11 +273,10 @@ def synthesise_check_realisability_only(file):
         print(file)
         return None
     file = pRespondsToS_substitution(file)
-    args = ["-i", file] + _bdd_args()
-    output = run_spectra_cli(args)
-    return output
+    return _spectra_verdict(_src.REALISABILITY, file, _bdd_args())
 
 
+@perf.timed_call("synthesis")
 def synthesise_controller(spec_file_path, output_folder_path, suppress=False) -> bool:
     if violations_in_initial_conditions(spec_file_path):
         print("Spectra file in wrong format for CLI realizability check: (initial conditions)")

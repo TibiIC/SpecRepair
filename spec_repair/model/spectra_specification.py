@@ -13,6 +13,7 @@ import pandas as pd
 import spot
 
 from spec_repair.exceptions import EquivalenceUndecided
+from spec_repair.util import perf
 from spec_repair.interfaces.ispecification import ISpecification
 # from spec_repair.components.oracles.new_spec_oracle import NewSpecOracle
 from spec_repair.model.adaptation_learned import Adaptation
@@ -631,6 +632,7 @@ def are_equivalent(left_exp: str, right_exp: str) -> bool:
     return _are_equivalent_exact(left_exp, right_exp)
 
 
+@perf.timed_call("ltl_equivalence")
 def _are_equivalent_exact(left_exp: str, right_exp: str) -> bool:
     """
     Equivalence through `ltlfilt`, in a subprocess, never in this process.
@@ -784,6 +786,7 @@ def _implies_via_stdin(left_exp: str, right_exp: str) -> bool:
     return check.returncode == 0
 
 
+@perf.timed_call("ltl_implication")
 def does_left_imply_right(left_exp: str, right_exp: str) -> bool:
     # TODO: introduce an assertion against ltl_ops which do not exist yet
     if (len(left_exp.encode("utf-8")) > _MAX_ARG_BYTES
