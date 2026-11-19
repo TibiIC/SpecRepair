@@ -274,12 +274,21 @@ def _step_trace(data: RepairData) -> List[str]:
 
 
 def filter_useful_adaptations(potential_adaptations: List[Tuple[int, List[Adaptation]]]) -> List[List[Adaptation]]:
-    ev_adaptations = [(score, adaptations) for score, adaptations in potential_adaptations if
-                      all(adaptation.type == "ev_temp_op" for adaptation in adaptations)]
-    other_adaptations = [(score, adaptations) for score, adaptations in potential_adaptations if
-                         (score, adaptations) not in ev_adaptations]
-    top_adaptations = ([adaptations for score, adaptations in other_adaptations if
-                        score == min(other_adaptations, key=lambda x: x[0])[0]] +
-                       [adaptations for score, adaptations in ev_adaptations if
-                        score == min(ev_adaptations, key=lambda x: x[0])[0]])
+    """
+    The minimum-score hypotheses of each degradation operator, operators in order
+    of first appearance.
+
+    Section 5.2: one ILP task per operator, so the length of a hypothesis is only
+    compared within one type of operator. Antecedent and consequent exceptions
+    used to share one minimum, so a consequent exception lost every branch to an
+    antecedent exception one literal shorter at its smallest configuration.
+    """
+    by_operator: dict = {}
+    for score, adaptations in potential_adaptations:
+        operator = frozenset(adaptation.type for adaptation in adaptations)
+        by_operator.setdefault(operator, []).append((score, adaptations))
+    top_adaptations = []
+    for scored in by_operator.values():
+        best = min(score for score, _ in scored)
+        top_adaptations += [adaptations for score, adaptations in scored if score == best]
     return top_adaptations
