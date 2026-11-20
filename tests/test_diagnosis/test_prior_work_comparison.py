@@ -1,6 +1,6 @@
 import unittest
 
-from spec_repair.diagnosis.prior_work_comparison import compare
+from spec_repair.diagnosis.prior_work_comparison import compare, expand_response_patterns
 from spec_repair.ltl_types import GR1FormulaType
 
 
@@ -31,6 +31,30 @@ class TestPriorWorkComparison(unittest.TestCase):
 
     def test_no_solutions_of_ours(self):
         self.assertEqual(compare(Spec(1, 1), []).verdict, "no_solutions_of_ours")
+
+
+class TestExpandResponsePatterns(unittest.TestCase):
+    SPEC = ("guarantee -- button1_answered\n"
+            "\tpRespondsToS(b1=true ,f1=true | c=true);\n"
+            "guarantee -- g\n"
+            "\tG(f(a=true) -> b=true);\n"
+            "pattern pRespondsToS(s, p) {\n"
+            "  var { S0, S1} state;\n"
+            "  ini state=S0;\n"
+            "  alwEv (state=S0);\n"
+            "}\n")
+
+    def test_the_call_becomes_a_response_formula(self):
+        self.assertIn("\tG((b1=true) -> F(f1=true | c=true));\n", expand_response_patterns(self.SPEC))
+
+    def test_the_definition_is_dropped_and_the_rest_kept(self):
+        out = expand_response_patterns(self.SPEC)
+        self.assertNotIn("pattern", out)
+        self.assertNotIn("state", out)
+        self.assertIn("\tG(f(a=true) -> b=true);\n", out)
+
+    def test_a_spec_without_the_pattern_is_unchanged(self):
+        self.assertEqual(expand_response_patterns("guarantee -- g\n\tG(a);\n"), "guarantee -- g\n\tG(a);\n")
 
 
 if __name__ == "__main__":

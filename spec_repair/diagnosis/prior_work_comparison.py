@@ -87,6 +87,44 @@ def tautologies(spec) -> List[str]:
     return [row["name"] for _, row in spec._formulas_df.iterrows() if is_tautology(str(row["formula"]))]
 
 
+RESPONSE_PATTERN = "pRespondsToS"
+
+
+def expand_response_patterns(spec_txt: str) -> str:
+    """Their tool writes `G(s -> F(p))` as Spectra's `pRespondsToS(s, p)` and appends the
+    pattern's definition, which our parser does not read. Puts the formula back and
+    drops the definition. The pattern is Spectra's response pattern, so the two agree."""
+    out, i = [], 0
+    while True:
+        j = spec_txt.find(RESPONSE_PATTERN + "(", i)
+        if j < 0:
+            out.append(spec_txt[i:])
+            return "".join(out)
+        start = spec_txt.rfind("\n", 0, j) + 1
+        if spec_txt[start:j].strip() == "pattern":
+            k = spec_txt.index("{", j)
+            depth = 0
+            for k in range(k, len(spec_txt)):
+                depth += {"{": 1, "}": -1}.get(spec_txt[k], 0)
+                if depth == 0:
+                    break
+            out.append(spec_txt[i:start])
+            i = k + 1
+            continue
+        args, depth, k = [""], 0, j + len(RESPONSE_PATTERN) + 1
+        while depth or spec_txt[k] != ")":
+            ch = spec_txt[k]
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if ch == "," and depth == 0:
+                args.append("")
+            else:
+                args[-1] += ch
+            k += 1
+        s_arg, p_arg = (a.strip() for a in args)
+        out.append(spec_txt[i:j] + f"G(({s_arg}) -> F({p_arg}))")
+        i = k + 1
+
+
 def admits_trace(spec, trace_lines) -> Optional[bool]:
     """Does the violation trace satisfy the assumptions of `spec`?"""
     from spec_repair.components.learners.optimising_final_spec_learner import OptimisingSpecLearner
