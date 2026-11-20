@@ -132,23 +132,29 @@ class NewSpecEncoder:
         antecedent = self._config.is_enabled("ANTECEDENT_WEAKENING")
         consequent = self._config.is_enabled("CONSEQUENT_WEAKENING")
         eventually = self._config.is_enabled("INVARIANT_TO_RESPONSE_WEAKENING")
+        # A temporal literal may use any of the three operators on either side
+        # (production rule R6; Definitions translation_of_temporal_literals and
+        # translation_of_the_conjunction_of_an_exception).
+        temp_ops = ["current"]
+        if self._config.is_enabled("INCLUDE_PREV"):
+            temp_ops.append("prev")
+        if self._config.is_enabled("INCLUDE_NEXT"):
+            temp_ops.append("next")
 
         if antecedent:
             output += "#modeh(antecedent_exception(const(expression_v), const(index), var(time), var(trace))).\n"
             output += "#modeb(1,timepoint(var(time), var(trace)), (positive)).\n"
             output += "#modeb(1,holds_at_op(const(temp_op_a), const(usable_atom), var(time), var(trace))).\n"
             output += "#modeb(1,not_holds_at_op(const(temp_op_a), const(usable_atom), var(time), var(trace))).\n"
-            output += "#constant(temp_op_a,current).\n"
-            if self._config.is_enabled("INCLUDE_PREV"):
-                output += "#constant(temp_op_a,prev).\n"
+            for op in temp_ops:
+                output += f"#constant(temp_op_a,{op}).\n"
         if consequent:
             output += "#modeh(consequent_exception(const(expression_v), var(time), var(trace))).\n"
-            output += "#modeb(2,timepoint_of_op(const(temp_op_c), var(time), var(time), var(trace)), (positive)).\n"
+            output += f"#modeb({len(temp_ops)},timepoint_of_op(const(temp_op_c), var(time), var(time), var(trace)), (positive)).\n"
             output += f"#modeb({CONSEQUENT_LITERAL_BOUND},holds_at(const(usable_atom), var(time), var(trace)), (positive)).\n"
             output += f"#modeb({CONSEQUENT_LITERAL_BOUND},not_holds_at(const(usable_atom), var(time), var(trace)), (positive)).\n"
-            output += "#constant(temp_op_c,current).\n"
-            if self._config.is_enabled("INCLUDE_NEXT"):
-                output += "#constant(temp_op_c,next).\n"
+            for op in temp_ops:
+                output += f"#constant(temp_op_c,{op}).\n"
         if eventually:
             output += "#modeh(ev_temp_op(const(expression_v))).\n"
 
@@ -198,24 +204,34 @@ class NewSpecEncoder:
             output += ":- head(consequent_exception(_,V1,V2)), body(timepoint_of_op(_,V3,_,V4)), (V1,V2) != (V3,V4).\n"
             output += ":- head(consequent_exception(_,V1,_)), not body(timepoint_of_op(current,V1,V1,_)).\n"
             output += ":- body(timepoint_of_op(current,V1,V2,_)), V1 != V2.\n"
+            # A prev or next atom has a time variable of its own, distinct from
+            # the head's and from each other's.
             output += ":- body(timepoint_of_op(next,V1,V2,_)), V1 == V2.\n"
+            output += ":- body(timepoint_of_op(prev,V1,V2,_)), V1 == V2.\n"
+            output += ":- body(timepoint_of_op(prev,_,V,_)), body(timepoint_of_op(next,_,V,_)).\n"
             output += ":- body(timepoint_of_op(O,_,V1,_)), body(timepoint_of_op(O,_,V2,_)), V1 != V2.\n"
             output += ":- body(holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
             output += ":- body(not_holds_at(_,V1,V2)), not body(timepoint_of_op(_,_,V1,V2)).\n"
             output += ":- body(holds_at(A,V,_)), body(not_holds_at(A,V,_)).\n"
             output += ":- body(timepoint_of_op(next,_,V,_)), not body(holds_at(_,V,_)), not body(not_holds_at(_,V,_)).\n"
+            output += ":- body(timepoint_of_op(prev,_,V,_)), not body(holds_at(_,V,_)), not body(not_holds_at(_,V,_)).\n"
             output += ":- head(consequent_exception(_,_,_)), not body(holds_at(_,_,_)), not body(not_holds_at(_,_,_)).\n"
         if eventually:
             output += ":- head(ev_temp_op(_)), body(_).\n"
             for name in names:
                 if spec.get_formula(name).is_response():
                     output += f":- head(ev_temp_op({name})).\n"
-        if learning_type == Learning.ASSUMPTION_WEAKENING and consequent:
-            # Not in the thesis: Spectra rejects next(sys) in an assumption.
+        if learning_type == Learning.ASSUMPTION_WEAKENING and "next" in temp_ops:
+            # Not in the thesis: Spectra rejects next(sys) in an assumption, on
+            # either side of the implication.
             for atom in atoms:
                 if atom.atom_type == GR1AtomType.SYS:
-                    output += f":- body(timepoint_of_op(next,_,V,_)), body(holds_at({atom.name},V,_)).\n"
-                    output += f":- body(timepoint_of_op(next,_,V,_)), body(not_holds_at({atom.name},V,_)).\n"
+                    if antecedent:
+                        output += f":- body(naf(holds_at_op(next,{atom.name},_,_))).\n"
+                        output += f":- body(naf(not_holds_at_op(next,{atom.name},_,_))).\n"
+                    if consequent:
+                        output += f":- body(timepoint_of_op(next,_,V,_)), body(holds_at({atom.name},V,_)).\n"
+                        output += f":- body(timepoint_of_op(next,_,V,_)), body(not_holds_at({atom.name},V,_)).\n"
 
         output += "\").\n\n"
         return output
