@@ -112,7 +112,9 @@ _TYPE_DEFINITIONS = {
 _LENGTH_PENALTY = ('#bias("penalty(1, head) :- in_head(X).").\n'
                    '#bias("penalty(1, body(X)) :- in_body(X).").\n')
 
-DEFAULT_FASTLAS_ARGS = ("--nopl", "--force-safety")
+# One clingo thread, as ILASP uses: FastLAS otherwise passes -t8, and which of
+# several optimal answers comes back then depends on the thread schedule.
+DEFAULT_FASTLAS_ARGS = ("--nopl", "--force-safety", "--threads", "1")
 NATIVE_MULTI_ENV_VAR = "SPEC_REPAIR_FASTLAS_NATIVE_MULTI"
 
 
@@ -468,8 +470,7 @@ def enumerate_solutions_natively(
     `enumerate_solutions` call rebuilds that space without the rules already
     found, and returned all 10 (docs/results/2026-11-20-fastlas-minimality.md).
     """
-    args = (*fastlas_args, "--threads", "1",
-            "--multiple-solutions-count", str(n_solutions))
+    args = (*fastlas_args, "--multiple-solutions-count", str(n_solutions))
     output = run_fastlas(fastlas_task, args)
     if capture is not None:
         capture.append((fastlas_task, output))
