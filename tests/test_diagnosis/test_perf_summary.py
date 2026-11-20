@@ -32,6 +32,13 @@ class TestPerfSummary(unittest.TestCase):
         self.assertEqual(c.calls["ilasp"], 1)
         self.assertIsNone(c.self_maxrss_mb)
 
+    def test_the_jvm_heap_figures(self):
+        c = parse_search_log("PERFMEM self_maxrss_mb=900.0 children_maxrss_mb=1.0 cgroup_peak_mb=950.0 "
+                             "jvm_heap_peak_mb=310.2 jvm_old_peak_mb=na jvm_heap_max_mb=40960.0\n")
+        self.assertEqual((c.cgroup_peak_mb, c.jvm_heap_peak_mb, c.jvm_old_peak_mb, c.jvm_heap_max_mb),
+                         (950.0, 310.2, None, 40960.0))
+        self.assertIsNone(parse_search_log(LOG).jvm_heap_peak_mb)
+
 
 if __name__ == "__main__":
     unittest.main()

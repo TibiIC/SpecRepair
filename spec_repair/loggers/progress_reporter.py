@@ -151,6 +151,9 @@ class ProgressReporter:
                 f"solutions  : {self.finals} final, {self.intermediates} intermediate\n"
                 f"updated    : {time.strftime('%H:%M:%S')}\n"
             )
+        # Imported here, not at the top: see the end of spec_repair.wrappers.jvm.
+        from spec_repair.util import perf
+        body += f"memory     : {perf.memory_fields()}\n"
         try:
             # Write-then-rename so a reader never catches a half-written file.
             tmp = self._status_file + ".tmp"

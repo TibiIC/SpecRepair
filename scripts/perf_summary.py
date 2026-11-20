@@ -37,7 +37,8 @@ def main(argv=None) -> int:
                    "max_depth": c.max_depth, "first_solution_s": c.first_solution_s,
                    "solved_events": c.solved_events,
                    "self_maxrss_mb": c.self_maxrss_mb, "children_maxrss_mb": c.children_maxrss_mb,
-                   "cgroup_peak_mb": c.cgroup_peak_mb,
+                   "cgroup_peak_mb": c.cgroup_peak_mb, "jvm_heap_peak_mb": c.jvm_heap_peak_mb,
+                   "jvm_old_peak_mb": c.jvm_old_peak_mb, "jvm_heap_max_mb": c.jvm_heap_max_mb,
                    "ilp_tasks": sum(c.ilp_tasks.values()),
                    "ilp_seconds": round(sum(c.ilp_seconds.values()), 3)}
             for k in KINDS:

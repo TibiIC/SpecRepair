@@ -20,7 +20,8 @@ from typing import Dict, Optional
 _EVENT = re.compile(r"^\[\s*([\d.]+)s\]\s+(\w+)\s+(.*)$")
 _NODE_DEPTH = re.compile(r"\bd(\d+)\b")
 _PERF = re.compile(r"^PERF kind=(\S+) seconds=([\d.]+) cached=([01]) status=(\w+)")
-_PERFMEM = re.compile(r"^PERFMEM self_maxrss_mb=([\d.]+) children_maxrss_mb=([\d.]+) cgroup_peak_mb=(\S+)")
+_PERFMEM = re.compile(r"^PERFMEM self_maxrss_mb=([\d.]+) children_maxrss_mb=([\d.]+) cgroup_peak_mb=(\S+)"
+                      r"(?: jvm_heap_peak_mb=(\S+) jvm_old_peak_mb=(\S+) jvm_heap_max_mb=(\S+))?")
 _ILPTASK = re.compile(r"^ILPTASK end .*\bkind=(\w+)\b.*\bseconds=([\d.]+)")
 
 
@@ -40,6 +41,9 @@ class SearchCost:
     self_maxrss_mb: Optional[float] = None
     children_maxrss_mb: Optional[float] = None
     cgroup_peak_mb: Optional[float] = None
+    jvm_heap_peak_mb: Optional[float] = None
+    jvm_old_peak_mb: Optional[float] = None
+    jvm_heap_max_mb: Optional[float] = None
 
 
 def parse_search_log(text: str) -> SearchCost:
@@ -78,6 +82,8 @@ def parse_search_log(text: str) -> SearchCost:
         if m:
             cost.self_maxrss_mb = float(m.group(1))
             cost.children_maxrss_mb = float(m.group(2))
-            cost.cgroup_peak_mb = None if m.group(3) == "na" else float(m.group(3))
+            figure = lambda g: None if g in (None, "na") else float(g)
+            cost.cgroup_peak_mb = figure(m.group(3))
+            cost.jvm_heap_peak_mb, cost.jvm_old_peak_mb, cost.jvm_heap_max_mb = map(figure, m.group(4, 5, 6))
     cost.nodes_per_depth = dict(sorted(per_depth.items()))
     return cost

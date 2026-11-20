@@ -10,7 +10,11 @@ and adds the call to a per-kind total. At exit the totals are printed as
 `PERFSUM` lines, followed by one `PERFMEM` line with the peak resident memory of
 this process (which holds the JVM, so Spectra's heap and CUDD's native tables
 count here), of the largest child process (ILASP, FastLAS, clingo, ltlfilt), and,
-under Slurm, of the job's whole cgroup.
+under Slurm, of the job's whole cgroup. It ends with the JVM's heap, when a JVM
+ran: the sum of the heap pools' peaks (an upper bound on the heap's peak, since
+the pools peak at different times), the old generation's peak (what survived
+collection), and the maximum heap (`-Xmx`). The resident peak minus the heap is
+then mostly CUDD's native BDD tables, which no heap setting bounds.
 
 Kinds nest in one place: an unrealisable-core search first checks realisability,
 so a `cores` call also contains a `realisability` call. Every other kind is
@@ -27,7 +31,7 @@ import signal
 import sys
 import time
 from collections import defaultdict
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
 
 _PERF_ENV = "SPEC_REPAIR_PERF"
 
@@ -87,6 +91,31 @@ def _maxrss_mb(who: int) -> float:
     return resource.getrusage(who).ru_maxrss * scale / 2 ** 20
 
 
+# Each returns named memory figures in MB, None when unknown. The JVM registers one.
+_memory_probes: List[Callable[[], Dict[str, Optional[float]]]] = []
+_frozen: Dict[str, Optional[float]] = {}
+
+
+def register_memory_probe(probe: Callable[[], Dict[str, Optional[float]]]) -> None:
+    _memory_probes.append(probe)
+
+
+def freeze_memory_probes() -> None:
+    """Read the probes now and keep the figures, for a source about to go away:
+    the JVM is shut down by an atexit hook that may run before the summary."""
+    _frozen.update(_read_probes())
+
+
+def _read_probes() -> Dict[str, Optional[float]]:
+    figures: Dict[str, Optional[float]] = {}
+    for probe in _memory_probes:
+        try:
+            figures.update(probe())
+        except Exception:  # never let reporting break a run
+            pass
+    return figures
+
+
 def _cgroup_peak_mb() -> Optional[float]:
     """The peak memory of this process's cgroup (cgroup v2), which under Slurm is the job's."""
     try:
@@ -101,11 +130,22 @@ def _cgroup_peak_mb() -> Optional[float]:
 def summary_lines() -> list:
     lines = [f"PERFSUM kind={kind} calls={int(t['calls'])} cached={int(t['cached'])} "
              f"seconds={t['seconds']:.3f}" for kind, t in sorted(_totals.items())]
-    cgroup = _cgroup_peak_mb()
-    lines.append(f"PERFMEM self_maxrss_mb={_maxrss_mb(resource.RUSAGE_SELF):.1f} "
-                 f"children_maxrss_mb={_maxrss_mb(resource.RUSAGE_CHILDREN):.1f} "
-                 f"cgroup_peak_mb={'na' if cgroup is None else f'{cgroup:.1f}'}")
+    lines.append("PERFMEM " + memory_fields())
     return lines
+
+
+def memory_fields() -> str:
+    """The memory peaks so far, as `PERFMEM` prints them at exit. The progress
+    reporter writes them into status.txt too: a search stuck in native code
+    ignores SIGTERM and is killed, and never prints `PERFMEM`."""
+    figures = {"self_maxrss_mb": _maxrss_mb(resource.RUSAGE_SELF),
+               "children_maxrss_mb": _maxrss_mb(resource.RUSAGE_CHILDREN),
+               "cgroup_peak_mb": _cgroup_peak_mb(), **_read_probes(), **_frozen}
+    return " ".join(f"{name}={_mb(mb)}" for name, mb in figures.items())
+
+
+def _mb(mb: Optional[float]) -> str:
+    return "na" if mb is None else f"{mb:.1f}"
 
 
 _printed = []

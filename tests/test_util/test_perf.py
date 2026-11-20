@@ -60,5 +60,53 @@ class TestPerf(unittest.TestCase):
         self.assertTrue(lines[-1].startswith("PERFMEM self_maxrss_mb="))
 
 
+class TestMemoryProbes(unittest.TestCase):
+    def setUp(self):
+        self._saved = (list(perf._memory_probes), dict(perf._frozen))
+        perf._memory_probes.clear()
+        perf._frozen.clear()
+
+    def tearDown(self):
+        perf._memory_probes[:] = self._saved[0]
+        perf._frozen.clear()
+        perf._frozen.update(self._saved[1])
+
+    def test_the_probes_end_the_memory_line(self):
+        perf.register_memory_probe(lambda: {"jvm_heap_peak_mb": 12.5, "jvm_old_peak_mb": None})
+        self.assertTrue(perf.summary_lines()[-1].endswith(" jvm_heap_peak_mb=12.5 jvm_old_peak_mb=na"))
+
+    def test_frozen_figures_outlive_their_source(self):
+        alive = [True]
+        perf.register_memory_probe(lambda: {"jvm_heap_peak_mb": 7.0} if alive[0] else {})
+        perf.freeze_memory_probes()
+        alive[0] = False
+        self.assertTrue(perf.summary_lines()[-1].endswith(" jvm_heap_peak_mb=7.0"))
+
+    def test_the_status_file_carries_the_memory_figures(self):
+        import os, tempfile
+        from spec_repair.loggers.progress_reporter import ProgressReporter
+        perf.register_memory_probe(lambda: {"jvm_heap_peak_mb": 3.0})
+        with tempfile.TemporaryDirectory() as d:
+            ProgressReporter(out_dir=d, to_stdout=False, heartbeat_seconds=0)._write_status()
+            with open(os.path.join(d, "status.txt")) as f:
+                memory = [l for l in f if l.startswith("memory")]
+        self.assertEqual(len(memory), 1)
+        self.assertIn("self_maxrss_mb=", memory[0])
+        self.assertTrue(memory[0].rstrip().endswith("jvm_heap_peak_mb=3.0"))
+
+    def test_a_failing_probe_is_left_out(self):
+        perf.register_memory_probe(lambda: 1 / 0)
+        self.assertTrue(perf.summary_lines()[-1].startswith("PERFMEM self_maxrss_mb="))
+
+
+class TestJvmHeapProbe(unittest.TestCase):
+    def test_the_jvm_reports_its_heap(self):
+        from spec_repair.wrappers import jvm
+        heap = jvm.jvm_heap_mb()
+        self.assertEqual(sorted(heap), ["jvm_heap_max_mb", "jvm_heap_peak_mb", "jvm_old_peak_mb"])
+        self.assertGreater(heap["jvm_heap_peak_mb"], 0)
+        self.assertGreater(heap["jvm_heap_max_mb"], heap["jvm_old_peak_mb"] or 0)
+
+
 if __name__ == "__main__":
     unittest.main()

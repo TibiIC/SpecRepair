@@ -114,9 +114,25 @@ if not jpype.isJVMStarted():
     print("JVM started successfully")
 
 
+def jvm_heap_mb() -> dict:
+    """The heap figures `PERFMEM` ends with (see spec_repair.util.perf), in MB."""
+    if not jpype.isJVMStarted():
+        return {}
+    management = jpype.JPackage("java").lang.management
+    pools = [p for p in management.ManagementFactory.getMemoryPoolMXBeans()
+             if p.getType() == management.MemoryType.HEAP]
+    old = [p for p in pools if "Old" in str(p.getName()) or "Tenured" in str(p.getName())]
+    mb = lambda used: int(used) / 2 ** 20
+    return {"jvm_heap_peak_mb": mb(sum(int(p.getPeakUsage().getUsed()) for p in pools)),
+            "jvm_old_peak_mb": mb(sum(int(p.getPeakUsage().getUsed()) for p in old)) if old else None,
+            "jvm_heap_max_mb": mb(jpype.java.lang.Runtime.getRuntime().maxMemory())}
+
+
+
 def _shutdown_jvm() -> None:
     if not jpype.isJVMStarted():
         return
+    perf.freeze_memory_probes()
 
     def force_exit():
         print("Shutdown taking too long, forcing exit.")
@@ -132,3 +148,10 @@ def _shutdown_jvm() -> None:
 
 
 atexit.register(_shutdown_jvm)
+
+# Imported only now that the JVM is running: perf installs its SIGTERM handler at
+# import, and a JVM started after that replaces it, so a search ended at its hour
+# would print no PERFMEM.
+from spec_repair.util import perf  # noqa: E402
+
+perf.register_memory_probe(jvm_heap_mb)
