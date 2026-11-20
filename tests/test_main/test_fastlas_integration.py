@@ -29,6 +29,7 @@ from spec_repair.components.learners.fastlas_spec_learner import (
     FastLASSpecLearner,
     FastLASTaskError,
     enumerate_solutions,
+    enumerate_solutions_natively,
     run_fastlas,
     translate_ilasp_task_to_fastlas,
 )
@@ -202,6 +203,23 @@ class TestFastLASOnRealTasks(BaseTestCase):
         self.assertEqual(expected, runs[0],
                          "enumeration did not recover exactly ILASP's solutions")
         self.assertEqual(runs[0], runs[1], "enumeration is not deterministic")
+
+    def test_every_enumerated_solution_is_minimal(self):
+        """
+        With ILASP's length score no answer is a union of other answers. Without
+        it every rule cost 0, and on minepump 6 of 10 answers were unions.
+        """
+        task = translate_ilasp_task_to_fastlas(
+            build_learning_task('minepump', heuristic_manager(only="ANTECEDENT_WEAKENING")))
+        enumerators = [enumerate_solutions]
+        if "multiple-solutions-count" in run_fastlas("", ("--help",)):
+            enumerators.append(enumerate_solutions_natively)
+        for enumerate_ in enumerators:
+            with self.subTest(enumerate_.__name__):
+                solutions = [frozenset(map(str, sol)) for _, sol in enumerate_(task, 10)]
+                self.assertTrue(solutions)
+                for s in solutions:
+                    self.assertFalse(any(t < s for t in solutions), f"{sorted(s)} is not minimal")
 
     @unittest.skip("an antecedent exception now has one literal, so it has no superset to keep reachable")
     def test_excluding_a_rule_leaves_rules_that_extend_it_reachable(self):

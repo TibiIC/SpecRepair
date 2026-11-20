@@ -77,7 +77,19 @@ class TestTaskTranslation(unittest.TestCase):
 
     def test_translation_leaves_modeh_alone(self):
         las = '#modeh(ev_temp_op(const(expression_v))).\n'
-        self.assertEqual(las, translate_ilasp_task_to_fastlas(las))
+        self.assertTrue(translate_ilasp_task_to_fastlas(las).startswith(las))
+
+    def test_a_learning_task_gains_ilasps_length_score(self):
+        """
+        Without penalties FastLAS scores every rule 0, so unions of minimal
+        hypotheses are optimal too and fill the solution cap.
+        """
+        out = translate_ilasp_task_to_fastlas('#modeh(ev_temp_op(const(expression_v))).\n')
+        self.assertIn('#bias("penalty(1, head) :- in_head(X).").', out)
+        self.assertIn('#bias("penalty(1, body(X)) :- in_body(X).").', out)
+
+    def test_no_length_score_without_a_hypothesis_space(self):
+        self.assertNotIn("penalty", translate_ilasp_task_to_fastlas("p(a).\n"))
 
     def test_var_types_gain_the_predicate_fastlas_grounds_them_from(self):
         """

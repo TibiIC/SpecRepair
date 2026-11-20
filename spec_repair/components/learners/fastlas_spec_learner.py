@@ -102,6 +102,16 @@ _TYPE_DEFINITIONS = {
     "trace": None,  # asserted per-example in the context
 }
 
+# ILASP scores a hypothesis by its length, one per literal, so its optimal
+# hypotheses are the minimal ones. FastLAS scores a rule only by the penalties its
+# #bias declares, and without any every rule costs 0 (`rule_score(N, 0)` in
+# --output-solve-program, bodies included). Then every valid hypothesis is
+# optimal, unions of smaller ones too, and --multiple-solutions-count returned
+# those in clingo's order: on minepump trace 1, 6 of 10 answers were unions of the
+# other 4. These two lines give FastLAS ILASP's score.
+_LENGTH_PENALTY = ('#bias("penalty(1, head) :- in_head(X).").\n'
+                   '#bias("penalty(1, body(X)) :- in_body(X).").\n')
+
 DEFAULT_FASTLAS_ARGS = ("--nopl", "--force-safety")
 NATIVE_MULTI_ENV_VAR = "SPEC_REPAIR_FASTLAS_NATIVE_MULTI"
 
@@ -200,9 +210,10 @@ def translate_ilasp_task_to_fastlas(las: str) -> str:
     5. `#modeb(1,holds_at_op(...)).` -> `#modeb(not holds_at_op(...)).`, and the
        same for `not_holds_at_op`: the shape of an antecedent exception.
 
-    Plus one *addition*: a `T/1` definition for every `var(T)` in the mode
+    Plus two *additions*: a `T/1` definition for every `var(T)` in the mode
     declarations, which FastLAS needs to ground them - see
-    `_type_definitions_for`.
+    `_type_definitions_for`; and, for a task with a `#modeh`, ILASP's length
+    score as FastLAS penalties - see `_LENGTH_PENALTY`.
 
     With all of these in place FastLAS returns rules of the same shape as
     ILASP's, and `Adaptation.from_str` maps the two to equal Adaptations.
@@ -222,7 +233,10 @@ def translate_ilasp_task_to_fastlas(las: str) -> str:
         counter[0] += 1
         return f"#pos(eg{counter[0]},{{"
 
-    return _POS_NO_ID.sub(_add_example_id, las) + type_defs
+    las = _POS_NO_ID.sub(_add_example_id, las) + type_defs
+    if re.search(r"^#modeh\(", las, re.M):
+        las += "\n" + _LENGTH_PENALTY
+    return las
 
 
 class FastLASTaskError(RuntimeError):
@@ -447,6 +461,12 @@ def enumerate_solutions_natively(
     they can share rules; `enumerate_solutions` forces each answer's rules out
     of the next run. Solutions are limited to the optimal cost, which on tasks
     where every rule costs 0 is every valid hypothesis, non-minimal ones included.
+
+    **Incomplete even with `_LENGTH_PENALTY`.** FastLAS solves over a reduced
+    space that only has to hold *some* optimal hypothesis. On minepump trace 1 it
+    kept 4 of the 10 valid one-literal exceptions, so this returned 4. Each
+    `enumerate_solutions` call rebuilds that space without the rules already
+    found, and returned all 10 (docs/results/2026-11-20-fastlas-minimality.md).
     """
     args = (*fastlas_args, "--threads", "1",
             "--multiple-solutions-count", str(n_solutions))
