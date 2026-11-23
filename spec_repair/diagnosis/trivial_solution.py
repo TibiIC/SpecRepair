@@ -7,7 +7,8 @@ from spec_repair.enums import Learning
 from spec_repair.model.spectra_specification import SpectraSpecification
 from spec_repair.ltl_types import GR1FormulaType
 from spec_repair.util.set_util import first_minimal_hitting_set, all_minimal_hitting_sets
-from spec_repair.diagnosis.all_unrealisable_cores import all_unrealisable_cores
+from spec_repair.diagnosis import core_minimisation
+from spec_repair.diagnosis.all_unrealisable_cores import _spectra_oracle, all_unrealisable_cores
 from spec_repair.wrappers.spectra_toolbox import run_all_unrealisable_cores
 
 
@@ -41,7 +42,7 @@ def get_trivial_solution(spec: SpectraSpecification, violation_trace: list[str])
     )
 
     # Step 2: Find unrealizable cores
-    unrealisable_cores = run_all_unrealisable_cores(new_spec.to_str(is_to_compile=True))
+    unrealisable_cores = _minimal(new_spec, run_all_unrealisable_cores(new_spec.to_str(is_to_compile=True)))
     if not (unrealisable_cores):
         print("No unrealizable cores found, new spec actually realizable.")
         return new_spec
@@ -102,6 +103,9 @@ def get_all_trivial_solutions_guarantee_only(
     again. That is inherent to the incomplete core enumeration, not something
     this function can assume away.
 
+    Each returned core is first made minimal (`_minimal`, TOSEM W1), so a
+    non-minimal core cannot make a hitting set remove more than it must.
+
     What it *can* avoid is doing the same expensive work twice:
 
     * **The cores are passed into the recursion.** The recheck computed a
@@ -127,7 +131,7 @@ def get_all_trivial_solutions_guarantee_only(
         return _seen[key]
 
     if cores is None:
-        cores = run_all_unrealisable_cores(key)
+        cores = _minimal(new_spec, run_all_unrealisable_cores(key))
     if not cores:
         _seen[key] = [new_spec]
         return [new_spec]
@@ -138,7 +142,7 @@ def get_all_trivial_solutions_guarantee_only(
         for guarantee_to_remove in guarantees_to_remove:
             candidate.remove_formula(guarantee_to_remove)
 
-        remaining = run_all_unrealisable_cores(candidate.to_str(is_to_compile=True))
+        remaining = _minimal(candidate, run_all_unrealisable_cores(candidate.to_str(is_to_compile=True)))
         if remaining:
             trivial_specs.extend(
                 get_all_trivial_solutions_guarantee_only(candidate, remaining, _seen))
@@ -147,6 +151,14 @@ def get_all_trivial_solutions_guarantee_only(
 
     _seen[key] = trivial_specs
     return trivial_specs
+
+
+def _minimal(spec: SpectraSpecification, cores: list[set]) -> list[set]:
+    """Punch's cores for `spec`, each made minimal (see spec_repair.diagnosis.core_minimisation)."""
+    if not cores or not core_minimisation.enabled():
+        return cores
+    minimal, _ = core_minimisation.minimise_cores(cores, _spectra_oracle(spec))
+    return minimal
 
 
 def get_all_trivial_solutions_marco(
