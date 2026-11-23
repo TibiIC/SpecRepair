@@ -7,6 +7,7 @@ from main.ogis_repair_orchestrator import OGISRepairOrchestrator, filter_preferr
 from spec_repair.components.repair_data import RepairData
 from spec_repair.enums import Learning
 from spec_repair.ltl_types import GR1FormulaType
+from spec_repair.util import perf
 
 ASM, GAR = GR1FormulaType.ASM, GR1FormulaType.GAR
 
@@ -121,6 +122,40 @@ class TestOGIS(unittest.TestCase):
                               verdicts, prune_weaker_than_solutions=True)
         r.repair_ogis(FakeSpec({A}, {G}, "root"), asm_data())
         self.assertEqual(learner.learn_new.call_count, 2)
+
+
+
+class TestOGISCounts(unittest.TestCase):
+    """The PERFCOUNT figures the evaluation reads (TOSEM W5, W6, R3.6)."""
+    def setUp(self):
+        perf.reset()
+
+    def tearDown(self):
+        perf.reset()
+
+    def test_an_early_stop_is_counted_and_no_guarantee_step_runs(self):
+        ok, bad = FakeSpec({B}, {G}, "ok"), FakeSpec({C}, {G}, "bad")
+        r, _ = repairer([[(ok, asm_data()), (bad, asm_data())]],
+                        {"ok": None, "bad": [("c1", asm_data())]})
+        r.repair_ogis(FakeSpec({A}, {G}, "root"), asm_data())
+        c = perf.counts()
+        self.assertEqual((c["ogis_asm_candidates"], c["ogis_asm_unrealisable"], c["ogis_asm_solutions"]), (2, 1, 1))
+        self.assertEqual(c["ogis_early_stop"], 1)
+        self.assertEqual((c["ogis_gar_iterations"], c["ogis_gar_solutions"]), (0, 0))
+        self.assertEqual(c["ogis_solutions_with_changed_guarantees"], 0)
+
+    def test_guarantee_steps_and_their_solutions_are_counted(self):
+        b, c = FakeSpec({B}, {G}, "b"), FakeSpec({C}, {G}, "c")
+        g_ok = FakeSpec({B, C}, {B}, "g_ok")              # guarantees weakened: B, not G
+        verdicts = {"b": [("cb", asm_data())], "c": [("cc", asm_data())],
+                    "": [("c1", asm_data()), ("c2", asm_data())], "g_ok": None}
+        r, _ = repairer([[(b, asm_data()), (c, asm_data())], [(g_ok, asm_data())], []], verdicts)
+        r.repair_ogis(FakeSpec({A}, {G}, "root"), asm_data())
+        n = perf.counts()
+        self.assertEqual(n["ogis_early_stop"], 0)
+        self.assertEqual((n["ogis_gar_iterations"], n["ogis_gar_candidates"], n["ogis_gar_solutions"]), (2, 1, 1))
+        self.assertEqual(n["ogis_solutions_with_changed_guarantees"], 1)
+        self.assertGreaterEqual(n["ogis_prefer_seconds"], 0)
 
 
 if __name__ == "__main__":

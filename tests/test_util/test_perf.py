@@ -60,6 +60,17 @@ class TestPerf(unittest.TestCase):
         self.assertTrue(lines[-1].startswith("PERFMEM self_maxrss_mb="))
 
 
+    def test_counts_are_summed_and_printed_before_the_memory(self):
+        perf.count("ogis_gar_iterations")
+        perf.count("ogis_gar_iterations", 2)
+        perf.set_count("ogis_prefer_seconds", 1.5)
+        lines = perf.summary_lines()
+        self.assertIn("PERFCOUNT ogis_gar_iterations=3", lines)
+        self.assertIn("PERFCOUNT ogis_prefer_seconds=1.500", lines)
+        self.assertTrue(lines[-1].startswith("PERFMEM "))
+        self.assertEqual(perf.counts(), {"ogis_gar_iterations": 3, "ogis_prefer_seconds": 1.5})
+
+
 class TestMemoryProbes(unittest.TestCase):
     def setUp(self):
         self._saved = (list(perf._memory_probes), dict(perf._frozen))

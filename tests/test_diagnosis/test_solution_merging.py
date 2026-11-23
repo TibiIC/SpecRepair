@@ -6,6 +6,8 @@ keep both sets of behaviour rather than collapse to either input, and when
 conjoining their guarantees over-constrains the system it has to split the set
 and merge each half separately, instead of returning something unrealisable.
 """
+import contextlib
+import io
 from typing import List
 from unittest import mock
 
@@ -206,6 +208,35 @@ class TestSolutionMerging(BaseTestCase):
                                      oracle=_CountingOracle(), verify_inputs=False)
         self.assertEqual(1, len(merged))
         self.assertEqual(1, len(checks))
+
+    def test_each_merge_reports_whether_the_union_was_unrealisable(self):
+        """TOSEM R3.8: one MERGE line per merge, and the PERFCOUNT totals."""
+        from spec_repair.util import perf
+
+        class _Oracle:
+            def __init__(self, verdict):
+                self.verdict = verdict
+
+            def is_realisable(self, _spec):
+                return self.verdict
+
+        perf.reset()
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                merge_solutions([self.repair_a, self.repair_b], oracle=_Oracle(True), verify_inputs=False)
+                with mock.patch("spec_repair.diagnosis.solution_merging."
+                                "get_all_trivial_solutions_guarantee_only", lambda spec: [spec]):
+                    merge_solutions([self.repair_a, self.repair_b], oracle=_Oracle(False), verify_inputs=False)
+            lines = [l for l in out.getvalue().splitlines() if l.startswith("MERGE ")]
+            self.assertEqual(lines, [
+                "MERGE inputs=2 union_unrealisable=0 splits=0 teardowns=0 pieces=1 checks=1",
+                "MERGE inputs=2 union_unrealisable=1 splits=1 teardowns=2 pieces=2 checks=3"])
+            counts = perf.counts()
+            self.assertEqual((counts["merge_calls"], counts["merge_union_unrealisable"],
+                              counts["merge_splits"], counts["merge_teardowns"]), (2, 1, 1, 2))
+        finally:
+            perf.reset()
 
     def test_deprecated_size_limit_is_accepted_and_ignored(self):
         """

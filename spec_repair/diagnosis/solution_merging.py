@@ -20,6 +20,7 @@ from spec_repair.diagnosis.trivial_solution import get_all_trivial_solutions_gua
 from spec_repair.interfaces.ioracle import IOracle
 from spec_repair.interfaces.ispecification import ISpecification
 from spec_repair.ltl_types import GR1FormulaType
+from spec_repair.util import perf
 
 log = logging.getLogger(__name__)
 
@@ -277,11 +278,32 @@ def merge_solutions(
     log.info("merged %d specs into %d realisable specification(s) "
              "using %d realisability check(s), %d split(s)",
              len(specs), len(merged_specs), stats["checks"], stats["splits"])
+    _report(len(specs), len(merged_specs), stats)
 
     if og_spec is not None:
         for i, merged in enumerate(merged_specs):
             warn_if_merge_undid_the_weakening(merged, og_spec, label=f"Merged specification {i}")
     return merged_specs
+
+
+def _report(inputs: int, pieces: int, stats: dict) -> None:
+    """
+    One `MERGE` line per merge, and running `PERFCOUNT` totals (TOSEM R3.8).
+
+    The paper's Algorithm 6 unions the guarantees of the preferred solutions and
+    falls back to removing guarantees when the union is unrealisable. This merge
+    differs: an unrealisable union is split in half, recursively, and several
+    realisable pieces come back (`union_unrealisable`, `splits`, `pieces`).
+    Guarantees are removed only when a single input is unrealisable on its own
+    (`teardowns`, through the trivial solutions).
+    """
+    union_unrealisable = int(stats["splits"] > 0 or stats["teardowns"] > 0)
+    print(f"MERGE inputs={inputs} union_unrealisable={union_unrealisable} splits={stats['splits']} "
+          f"teardowns={stats['teardowns']} pieces={pieces} checks={stats['checks']}", flush=True)
+    perf.count("merge_calls")
+    perf.count("merge_union_unrealisable", union_unrealisable)
+    perf.count("merge_splits", stats["splits"])
+    perf.count("merge_teardowns", stats["teardowns"])
 
 
 def merge_two_solutions(

@@ -15,6 +15,13 @@ From there on it is the counter-play-guided guarantee weakening loop, one queue
 entry per pair of a specification and a set of counter-plays, which the
 orchestration manager's queue already is.
 
+What it counts (`PERFCOUNT` lines at exit, also when the hour's SIGTERM ends the
+run; TOSEM W5, W6, R3.6): candidates and solutions of the assumption step,
+whether it stopped early, the guarantee-step iterations and their candidates and
+solutions, solutions whose guarantees differ from the original's, and the time
+and Spot (ltlfilt) calls of the preference filter at line first_ispec. None of
+these change what the search does.
+
 What is left out, as in the BFS: the final `merge(filterPreferred(...))` of
 lines early_stop and end. The recorder holds `learnedSolutions`, and the
 post-processing that runs after every search filters and merges them.
@@ -32,8 +39,13 @@ from spec_repair.interfaces.ispecification import ISpecification
 from spec_repair.loggers.progress_reporter import Timed
 from spec_repair.ltl_types import GR1FormulaType
 from spec_repair.model.counter_trace import CounterTrace
+from spec_repair.util import perf
 
 _log = logging.getLogger(__name__)
+
+_COUNTS = ("ogis_asm_candidates", "ogis_asm_unrealisable", "ogis_asm_solutions", "ogis_early_stop",
+           "ogis_gar_iterations", "ogis_gar_candidates", "ogis_gar_solutions",
+           "ogis_solutions_with_changed_guarantees", "ogis_prefer_seconds")
 
 Candidate = Tuple[ISpecification, RepairData]
 
@@ -57,6 +69,16 @@ def find_minimal(specs: List[ISpecification], formula_type: GR1FormulaType) -> L
 
 def _text(spec: ISpecification, formula_type: GR1FormulaType) -> str:
     return spec.extract_sub_specification(lambda x: x["type"] == formula_type).to_str()
+
+
+def _count_since(prefix: str, before: dict, started: float) -> None:
+    """The seconds since `started`, and the Spot calls since `before`, as counts named `prefix_...`."""
+    perf.set_count(f"{prefix}_seconds", perf.time.perf_counter() - started)
+    for kind, total in perf.totals().items():
+        if kind.startswith("ltl_"):
+            old = before.get(kind, {"calls": 0, "seconds": 0.0})
+            perf.set_count(f"{prefix}_{kind}_calls", total["calls"] - old["calls"])
+            perf.set_count(f"{prefix}_{kind}_seconds", total["seconds"] - old["seconds"])
 
 
 def filter_preferred(specs: List[ISpecification]) -> List[ISpecification]:
@@ -103,6 +125,9 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
         self._unresolved: List[str] = []
         self._node_no = 0
         self._solutions: List[ISpecification] = []
+        self._og_gar_text = _text(og_spec, GR1FormulaType.GAR)
+        for name in _COUNTS:
+            perf.set_count(name, 0)
 
         # Line learn_asm_deg: one assumption step, from the violation trace.
         root = self._om.get_next()
@@ -112,9 +137,13 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
             counter_examples = self._verify(root, learned_spec, data)
             if counter_examples:
                 unrealisable.append((learned_spec, data, counter_examples))
+        perf.set_count("ogis_asm_candidates", len(learned))
+        perf.set_count("ogis_asm_unrealisable", len(unrealisable))
+        perf.set_count("ogis_asm_solutions", len(self._solutions))
 
         # Lines check_early_stop and early_stop.
         if self._solutions:
+            perf.set_count("ogis_early_stop", 1)
             self._reporter.event(
                 "STOP", f"{len(self._solutions)} realisable assumption degradation(s); "
                         f"guarantee weakening is not needed")
@@ -127,10 +156,12 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
             return self._finish()
 
         # Line first_ispec: the preferred intermediate specification.
+        before, started = perf.totals(), perf.time.perf_counter()
         with Timed(self._reporter, "PREFER", "choosing the intermediate specification") as t:
             specs = [s for s, _, _ in unrealisable]
             i_spec = filter_preferred(specs)[0]
             t.result(f"from {len(specs)} unrealisable candidate(s)")
+        _count_since("ogis_prefer", before, started)
         same = [(d, c) for s, d, c in unrealisable if s.to_str() == i_spec.to_str()]
         if same:
             i_data, counter_examples = same[0]
@@ -153,6 +184,8 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
         while self._om.has_next():
             spec, data = self._om.get_next()
             learned = self._learn(spec, data)
+            perf.count("ogis_gar_iterations")
+            perf.count("ogis_gar_candidates", len(learned))
             if not learned:
                 self._after_empty_step(spec, data)
                 continue
@@ -245,6 +278,10 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
         self._logger.record(learned_id, spec, data, "Learned")
         self._reporter.event("SOLVED", f"leaf #{learned_id}")
         self._solutions.append(spec)
+        if prev[1].learning_type == Learning.GUARANTEE_WEAKENING:
+            perf.count("ogis_gar_solutions")
+        if _text(spec, GR1FormulaType.GAR) != self._og_gar_text:
+            perf.count("ogis_solutions_with_changed_guarantees")
 
     def _record_leaf_if_solution(self, spec: ISpecification, data: RepairData, prev: Candidate) -> bool:
         """`_record_if_solution`, with the task the leaf hangs from."""

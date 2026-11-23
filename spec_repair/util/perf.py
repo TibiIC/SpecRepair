@@ -22,6 +22,11 @@ disjoint. The search's own timeline (nodes per depth, time to first solution)
 is already in `progress.log` and is not repeated here.
 
 `SPEC_REPAIR_PERF=0` silences the per-call lines; the totals are always printed.
+
+Counts that are not calls (search iterations, candidates, solutions by step) are
+kept with `count` and `set_count`, and printed at exit as `PERFCOUNT name=value`
+lines, before `PERFMEM`. Like the totals, they are printed when the hour's SIGTERM
+ends a run, so a search stopped by the cap still reports how far it got.
 """
 import atexit
 import functools
@@ -36,6 +41,7 @@ from typing import Callable, Dict, List, Optional
 _PERF_ENV = "SPEC_REPAIR_PERF"
 
 _totals: Dict[str, Dict[str, float]] = defaultdict(lambda: {"calls": 0, "cached": 0, "seconds": 0.0})
+_counts: Dict[str, float] = {}
 
 
 def _per_call_lines() -> bool:
@@ -75,14 +81,29 @@ def timed_call(kind: str, kind_of: Optional[Callable[..., str]] = None):
     return decorate
 
 
+def count(name: str, n: float = 1) -> None:
+    """Add `n` to the count `name`."""
+    _counts[name] = _counts.get(name, 0) + n
+
+
+def set_count(name: str, value: float) -> None:
+    _counts[name] = value
+
+
+def counts() -> Dict[str, float]:
+    """A copy of the counts so far."""
+    return dict(_counts)
+
+
 def totals() -> Dict[str, Dict[str, float]]:
     """A copy of the per-kind totals so far."""
     return {kind: dict(total) for kind, total in _totals.items()}
 
 
 def reset() -> None:
-    """Forget every call counted so far. For tests."""
+    """Forget every call and count so far. For tests."""
     _totals.clear()
+    _counts.clear()
 
 
 def _maxrss_mb(who: int) -> float:
@@ -130,6 +151,7 @@ def _cgroup_peak_mb() -> Optional[float]:
 def summary_lines() -> list:
     lines = [f"PERFSUM kind={kind} calls={int(t['calls'])} cached={int(t['cached'])} "
              f"seconds={t['seconds']:.3f}" for kind, t in sorted(_totals.items())]
+    lines += [f"PERFCOUNT {name}={_number(v)}" for name, v in sorted(_counts.items())]
     lines.append("PERFMEM " + memory_fields())
     return lines
 
@@ -144,6 +166,10 @@ def memory_fields() -> str:
     return " ".join(f"{name}={_mb(mb)}" for name, mb in figures.items())
 
 
+def _number(v: float) -> str:
+    return str(int(v)) if float(v).is_integer() else f"{v:.3f}"
+
+
 def _mb(mb: Optional[float]) -> str:
     return "na" if mb is None else f"{mb:.1f}"
 
@@ -153,7 +179,7 @@ _printed = []
 
 @atexit.register
 def _print_summary() -> None:
-    if not _totals or _printed:
+    if not (_totals or _counts) or _printed:
         return
     _printed.append(True)
     for line in summary_lines():
