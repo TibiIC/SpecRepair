@@ -18,7 +18,8 @@ orchestration manager's queue already is.
 What it counts (`PERFCOUNT` lines at exit, also when the hour's SIGTERM ends the
 run; TOSEM W5, W6, R3.6): candidates and solutions of the assumption step,
 whether it stopped early, the guarantee-step iterations and their candidates and
-solutions, solutions whose guarantees differ from the original's, and the time
+solutions, solutions whose guarantees differ from the original's, whether the
+merged intermediate specification was itself realisable, and the time
 and Spot (ltlfilt) calls of the preference filter at line first_ispec. None of
 these change what the search does.
 
@@ -45,7 +46,7 @@ _log = logging.getLogger(__name__)
 
 _COUNTS = ("ogis_asm_candidates", "ogis_asm_unrealisable", "ogis_asm_solutions", "ogis_early_stop",
            "ogis_gar_iterations", "ogis_gar_candidates", "ogis_gar_solutions",
-           "ogis_solutions_with_changed_guarantees", "ogis_prefer_seconds")
+           "ogis_solutions_with_changed_guarantees", "ogis_intermediate_realisable", "ogis_prefer_seconds")
 
 Candidate = Tuple[ISpecification, RepairData]
 
@@ -174,6 +175,7 @@ class OGISRepairOrchestrator(BFSRepairOrchestrator):
                 # Stronger assumptions than an unrealisable candidate's cannot make
                 # it realisable, so this would be a fault worth seeing.
                 self._unresolved.append("the merged intermediate specification is realisable")
+                perf.set_count("ogis_intermediate_realisable", 1)
                 self._record_leaf_if_solution(i_spec, i_data, prev=root)
                 return self._finish()
 
