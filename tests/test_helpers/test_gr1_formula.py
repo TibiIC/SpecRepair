@@ -525,7 +525,8 @@ class TestGR1Formula(TestCase):
             consequent=AtomicProposition("highwater", False),
         )
         output = formula.to_str(formatter=self.spot_formatter)
-        expected_output = "G(((pump & X(pump)) -> X(!highwater)))"
+        # Position 0, where PREV is false, then the shift, off at the last step.
+        expected_output = "(((false & pump) -> !highwater) & G(X(true) -> (((pump & X(pump)) -> X(!highwater)))))"
         self.assertEqual(expected_output, output)
 
     def test_spot_format_formula_justice(self):
@@ -665,7 +666,7 @@ class TestGR1Formula(TestCase):
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G((((X(X(d)) & (a & e)) | X(b)) -> X(c)))"
+        expected_output = "((((X(d) & false) | b) -> c) & G(X(true) -> ((((X(X(d)) & (a & e)) | X(b)) -> X(c)))))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_antecedent_exception_8(self):
@@ -716,7 +717,7 @@ class TestGR1Formula(TestCase):
         )
         formula.integrate(adaptation)
         output = formula.to_str(self.spot_formatter)
-        expected_output = "G((X(a) -> (X(X(b)) | c)))"
+        expected_output = "((a -> (X(b) | false)) & G(X(true) -> ((X(a) -> (X(X(b)) | c)))))"
         self.assertEqual(expected_output, output)
 
     def test_spot_integrate_adaptation_to_formula_consequent_exception_3(self):

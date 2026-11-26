@@ -32,7 +32,8 @@ class TestSpotFormatter(unittest.TestCase):
     def test_temporal_ops(self):
         a = AtomicProposition("a", True)
         self.assertEqual(self.formatter.format(Next(a)), "X(a)")
-        self.assertEqual(self.formatter.format(Prev(a)), "a")
+        # PREV is false at position 0, where a formula as a whole is read.
+        self.assertEqual(self.formatter.format(Prev(a)), "false")
         self.assertEqual(self.formatter.format(Eventually(a)), "F(a)")
         self.assertEqual(self.formatter.format(Globally(a)), "G(a)")
 
@@ -48,12 +49,24 @@ class TestSpotFormatter(unittest.TestCase):
     def test_prev_formula(self):
         f = Globally(Implies(And(Prev(AtomicProposition("pump", True)), AtomicProposition("pump", True)),
                              Next(AtomicProposition("highwater", False))))
-        self.assertEqual(self.formatter.format(f), "G(((pump & X(pump)) -> X(X(!highwater))))")
+        # Position 0 on its own, then the shift, switched off at the last step.
+        self.assertEqual(self.formatter.format(f),
+                         "(((false & pump) -> X(!highwater)) & "
+                         "G(X(true) -> (((pump & X(pump)) -> X(X(!highwater))))))")
 
     def test_complex_prev_formula(self):
         f = Globally(Implies(And(And(AtomicProposition("pump", True), Prev(AtomicProposition("pump", True))), Prev(Prev(AtomicProposition("pump", True)))),
                              Next(AtomicProposition("highwater", False))))
-        self.assertEqual("G(((X((X(pump) & pump)) & pump) -> X(X(X(!highwater)))))", self.formatter.format(f))
+        # Positions 0 and 1 on their own; PREV at 1 holds only if position 1 is there.
+        self.assertEqual("((((pump & false) & false) -> X(!highwater)) & "
+                         "(((X(pump) & (X(true) & pump)) & (X(true) & false)) -> X(X(!highwater))) & "
+                         "G(X(X(true)) -> (((X((X(pump) & pump)) & pump) -> X(X(X(!highwater)))))))",
+                         self.formatter.format(f))
+
+    def test_prev_in_a_consequent_constrains_position_0(self):
+        # G(a -> PREV(p)) forbids a at position 0; the plain shift G(X(a) -> p) did not.
+        f = Globally(Implies(AtomicProposition("a", True), Prev(AtomicProposition("p", True))))
+        self.assertEqual(self.formatter.format(f), "((a -> false) & G(X(true) -> ((X(a) -> p))))")
 
     def test_response_pattern_as_dwyer_pattern(self):
         f = Globally(Implies(AtomicProposition("s", True),

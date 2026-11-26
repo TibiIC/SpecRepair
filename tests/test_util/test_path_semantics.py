@@ -3,7 +3,10 @@ import random
 import unittest
 
 import spot
+from py_ltl.formula import (AtomicProposition, And, Eventually, Globally, Implies, Next, Or,
+                             Prev)
 
+from spec_repair.helpers.formatters.spot_formula_formatter import SpotFormulaFormatter
 from spec_repair.helpers.formatters.spot_specification_formatter import SpotSpecificationFormatter
 from spec_repair.ltl_types import GR1FormulaType, PathSemantics
 from spec_repair.model.spectra_specification import (SpectraSpecification, are_equivalent,
@@ -97,7 +100,8 @@ def reference(node, i: int, view: View, trace: list) -> bool:
     """
     Eisner et al.'s weak and strong views, directly, on a finite trace.
 
-    Past the trace's end every formula holds weakly and none strongly.
+    Past the trace's end every formula holds weakly and none strongly. `Y`
+    (Spectra's PREV) is false at position 0.
     """
     n = len(trace)
     if i >= n:
@@ -181,6 +185,61 @@ def as_dead_end(trace: list) -> tuple:
     return alive + [dict({k: False for k in ATOMS}, **{ALIVE: False})], len(trace)
 
 
+def lassos() -> list:
+    """Prefixes of 0-2 letters and loops of 1-2, the loop unrolled twice so PREV sees it."""
+    out = []
+    for p, l in itertools.product(range(3), range(1, 3)):
+        for prefix in itertools.product(LETTERS, repeat=p):
+            for loop in itertools.product(LETTERS, repeat=l):
+                out.append((list(prefix) + list(loop) * 3, p + 2 * l))
+    return out
+
+
+def gr1_literal(rng: random.Random) -> tuple:
+    atom, value = rng.choice(ATOMS), rng.random() < 0.5
+    tree, node = AtomicProposition(atom, value), ("ap", atom) if value else ("not", ("ap", atom))
+    op = rng.choice(["current", "next", "prev"])
+    if op == "next":
+        return Next(tree), ("X", node)
+    if op == "prev":
+        return Prev(tree), ("Y", node)
+    return tree, node
+
+
+def gr1_part(rng: random.Random, conjoin: bool) -> tuple:
+    tree, node = gr1_literal(rng)
+    for _ in range(rng.randint(0, 1)):
+        other_tree, other_node = gr1_literal(rng)
+        tree = And(tree, other_tree) if conjoin else Or(tree, other_tree)
+        node = ("and" if conjoin else "or", node, other_node)
+    if rng.random() < 0.15:
+        # PREV of a compound, as the case studies have.
+        tree, node = Prev(tree), ("Y", node)
+    return tree, node
+
+
+def random_gr1_formula(rng: random.Random) -> tuple:
+    """
+    A formula of the shapes the learner produces, as (py_ltl tree, reference node).
+
+    Invariants, responses, justice and initial formulas, with current, next
+    and PREV literals anywhere, PREV inside F included (a consequent exception
+    on a response formula).
+    """
+    shape = rng.choice(["invariant", "invariant", "response", "justice", "initial"])
+    antecedent = gr1_part(rng, conjoin=True) if rng.random() < 0.8 else None
+    consequent = gr1_part(rng, conjoin=False)
+    if shape == "justice":
+        return Globally(Eventually(consequent[0])), ("G", ("F", consequent[1]))
+    if shape == "response":
+        consequent = Eventually(consequent[0]), ("F", consequent[1])
+    body = consequent if antecedent is None else (
+        Implies(antecedent[0], consequent[0]), ("implies", antecedent[1], consequent[1]))
+    if shape == "initial":
+        return body
+    return Globally(body[0]), ("G", body[1])
+
+
 def random_formula(rng: random.Random, depth: int, atoms=("a", "b")) -> str:
     if depth == 0 or rng.random() < 0.25:
         return rng.choice([*atoms, f"!{atoms[0]}", "true", "false"])
@@ -235,6 +294,47 @@ class TestTranslation(unittest.TestCase):
             translated = f"G({ALIVE}) & ({semantics.translate(formula)})"
             self.assertTrue(are_equivalent(translated, f"G({ALIVE}) & ({formula})",
                                            semantics_for(PathSemantics.INFINITE)), formula)
+
+
+class TestPrev(unittest.TestCase):
+    """
+    SpotFormulaFormatter's PREV, which spot has no operator for, against `Y` read directly.
+
+    The plain shift, G(a -> PREV(p)) as G(X(a) -> p), lost position 0, where
+    PREV is false. In a probe on 2026-11-26, 274 of 1000 random formulas of
+    these shapes differed from their plain shift on the short traces below,
+    and 92 of 400 on the infinite words.
+    """
+
+    def test_formatter_and_translation_match_the_weak_view_on_every_short_trace(self):
+        rng = random.Random(20261128)
+        formatter, semantics = SpotFormulaFormatter(), TruncatedPathSemantics()
+        for _ in range(60):
+            tree, node = random_gr1_formula(rng)
+            translated = parse(semantics.translate(formatter.format(tree)))
+            for trace in ALL_TRACES:
+                word, end = as_dead_end(trace)
+                self.assertEqual(on_lasso(translated, 0, word, end),
+                                 reference(node, 0, View.WEAK, trace),
+                                 (formatter.format(tree), trace))
+
+    def test_formatter_matches_past_time_ltl_on_infinite_words(self):
+        rng = random.Random(20261129)
+        formatter, words = SpotFormulaFormatter(), lassos()
+        for _ in range(40):
+            tree, node = random_gr1_formula(rng)
+            formatted = parse(formatter.format(tree))
+            for word, loop_start in words:
+                self.assertEqual(on_lasso(formatted, 0, word, loop_start),
+                                 on_lasso(node, 0, word, loop_start), formatter.format(tree))
+
+    def test_prev_in_a_consequent_forbids_the_antecedent_at_position_0(self):
+        tree = Globally(Implies(AtomicProposition("a", True), Prev(AtomicProposition("p", True))))
+        formatted = SpotFormulaFormatter().format(tree)
+        self.assertFalse(satisfies_finite(formatted, [{"a": True, "p": True}]))
+        self.assertTrue(satisfies_finite(formatted, [{"a": False, "p": False}]))
+        # The plain shift admits the trace PREV rules out.
+        self.assertTrue(satisfies_finite("G(X(a) -> p)", [{"a": True, "p": True}]))
 
 
 class TestComparisons(unittest.TestCase):

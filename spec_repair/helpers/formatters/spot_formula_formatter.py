@@ -5,6 +5,8 @@ from py_ltl.formatter import ILTLFormatter
 from py_ltl.formula import LTLFormula, AtomicProposition, Not, And, Or, Until, Next, Globally, Eventually, Implies, \
     Prev, Top, Bottom
 
+from spec_repair.util.path_semantics import View
+
 
 class SpotFormulaFormatter(ILTLFormatter):
     _instance = None
@@ -24,7 +26,90 @@ class SpotFormulaFormatter(ILTLFormatter):
         # Never risk modifying the original formula
         this_formula = deepcopy(this_formula)
         spot_formula, shift = self._format(this_formula, shift_in=0)
-        return spot_formula
+        if shift == 0:
+            return spot_formula
+        # `_format` moves the formula forward until no PREV remains:
+        # G(a -> PREV(p)) becomes G(X(a) -> p). That reading is right from the
+        # step the deepest PREV can reach, but not before it, where PREV is
+        # false, and it constrains steps past the end of a finite path.
+        # G(a -> PREV(p)) forbids a at position 0; G(X(a) -> p) does not. So
+        # the first steps are read on their own (`_at`), and every shifted G or
+        # F is switched off where the step it stands for is not there.
+        return self._at(this_formula, 0, View.WEAK)
+
+    def _at(self, this_formula: LTLFormula, step: int, view: View) -> str:
+        """
+        `this_formula` at position `step`, as a formula read at position 0.
+
+        PREV at position 0 is false, whatever it is applied to. A temporal
+        operator's operand is read step by step up to the depth of its PREVs,
+        and from there through `_format`'s shifted form.
+
+        `view` is Eisner et al.'s view of the subformula (weak at the top,
+        flipped under a negation and in an antecedent). It decides what PREV
+        at a step past the end of a finite path reads as; see `_if_step_exists`.
+        """
+        match this_formula:
+            case AtomicProposition(name=name, value=True):
+                return self._apply_shift(name, step)
+            case AtomicProposition(name=name, value=False):
+                return self._apply_shift(f"!{name}", step)
+            case Not(formula=formula):
+                return f"!({self._at(formula, step, view.flipped())})"
+            case And(left=left, right=right):
+                return f"({self._at(left, step, view)} & {self._at(right, step, view)})"
+            case Or(left=left, right=right):
+                return f"({self._at(left, step, view)} | {self._at(right, step, view)})"
+            case Implies(left=left, right=right):
+                return f"({self._at(left, step, view.flipped())} -> {self._at(right, step, view)})"
+            case Next(formula=formula):
+                return self._at(formula, step + 1, view)
+            case Prev(formula=formula):
+                if step == 0:
+                    return "false"
+                return self._if_step_exists(step, self._at(formula, step - 1, view), view)
+            case Globally(formula=formula):
+                inner, depth = self._format(formula, shift_in=0)
+                if depth == 0:
+                    return self._apply_shift(f"G({inner})", step)
+                first = max(step, depth)
+                # `inner` at position j is the operand at j + depth. `X(true)`
+                # is strong in an antecedent: on a finite path the last steps
+                # have no step for it to stand for.
+                parts = [self._at(formula, i, view) for i in range(step, first)]
+                parts.append(self._apply_shift(
+                    f"G({self._apply_shift('true', depth)} -> ({inner}))", first - depth))
+                return "(" + " & ".join(parts) + ")"
+            case Eventually(formula=formula):
+                inner, depth = self._format(formula, shift_in=0)
+                if depth == 0:
+                    return self._apply_shift(f"F({inner})", step)
+                first = max(step, depth)
+                parts = [self._at(formula, i, view) for i in range(step, first)]
+                parts.append(self._apply_shift(
+                    f"F({self._apply_shift('true', depth)} & ({inner}))", first - depth))
+                return "(" + " | ".join(parts) + ")"
+            case Top():
+                return "true"
+            case Bottom():
+                return "false"
+            case _:
+                raise NotImplementedError(f"Spot formatting not implemented for: {type(this_formula)}")
+
+    def _if_step_exists(self, step: int, formula_str: str, view: View) -> str:
+        """
+        `formula_str`, which reads PREV at `step` from the step before it, as
+        long as position `step` is on the path.
+
+        Past the end of a finite path every formula holds weakly and none
+        strongly, and `formula_str` itself no longer reaches that far.
+        `X(true)` reads the same way inside the truncated-path translation, and
+        is true on infinite paths.
+        """
+        exists = self._apply_shift("true", step)
+        if view is View.WEAK:
+            return f"({exists} -> {formula_str})"
+        return f"({exists} & {formula_str})"
 
     def _format(self, this_formula: LTLFormula, shift_in: int) -> Tuple[str, int]:
         match this_formula:
