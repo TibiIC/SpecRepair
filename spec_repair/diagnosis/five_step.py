@@ -95,7 +95,11 @@ def _canonical(formula) -> Optional[str]:
     try:
         import spot
         from spec_repair.util.spot_ltl_conjoining_util import encode_prev
-        return str(spot.simplify(spot.formula(encode_prev(str(formula)))))
+        from spec_repair.util.path_semantics import current_semantics
+        # Translated first, so equal forms mean equal under
+        # config.COMPARISON_SEMANTICS, not just on infinite words.
+        translated = current_semantics().translate(encode_prev(str(formula)))
+        return str(spot.simplify(spot.formula(translated)))
     except Exception:
         return None
 

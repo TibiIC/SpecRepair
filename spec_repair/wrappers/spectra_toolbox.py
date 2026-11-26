@@ -146,20 +146,13 @@ def semantically_identical_spot(to_cmp_file, baseline_file):
 def equivalent_expressions(exp_type, start_file, end_file):
     start_exp = extract_all_expressions_spot(exp_type, start_file)
     end_exp = extract_all_expressions_spot(exp_type, end_file)
-    linux_cmd = ["ltlfilt", "-c", "-f", f"{start_exp}", "--equivalent-to", f"{end_exp}"]
-    p = subprocess.Popen(linux_cmd, stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    output = p.communicate()[0]
-    close_file_descriptors_of_subprocess(p)
-    output = output.decode('utf-8')
-    reg = re.search(r"(\d)\n", output)
-    if not reg:
+    # The comparison every other caller makes, so it follows
+    # config.COMPARISON_SEMANTICS. None, as before, when ltlfilt cannot answer.
+    from spec_repair.model.spectra_specification import are_equivalent
+    try:
+        return are_equivalent(start_exp, end_exp)
+    except Exception:  # noqa: BLE001 - callers read None as "Spot could not compare"
         return None
-    result = reg.group(1)
-    if result == "0":
-        return False
-    if result == "1":
-        return True
-    return None
 
 
 def close_file_descriptors_of_subprocess(p):

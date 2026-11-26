@@ -25,7 +25,8 @@ from spec_repair.model.gr1_formula import GR1Formula
 from spec_repair.helpers.formatters.spectra_formula_formatter import SpectraFormulaFormatter
 from spec_repair.helpers.parsers.spectra_formula_parser import SpectraFormulaParser
 from spec_repair.helpers.formatters.spot_specification_formatter import SpotSpecificationFormatter
-from spec_repair.ltl_types import GR1FormulaType, GR1TemporalType, TemporalDialect, LTLFiltOperation
+from spec_repair.ltl_types import GR1FormulaType, GR1TemporalType, TemporalDialect, LTLFiltOperation, PathSemantics
+from spec_repair.util.path_semantics import ComparisonSemantics, current_semantics, semantics_for
 from spec_repair.util.file_util import (generate_temp_filename, read_file_lines,
                                         validate_spectra_file, write_to_file)
 from spec_repair.util.ltl_formula_util import get_disjuncts_from_disjunction
@@ -563,7 +564,8 @@ def _split_top_level(formula: str) -> Optional[tuple]:
     return None
 
 
-def _equivalent_by_structure(left_exp: str, right_exp: str, depth: int = 0) -> bool:
+def _equivalent_by_structure(left_exp: str, right_exp: str, depth: int = 0,
+                             semantics: Optional[ComparisonSemantics] = None) -> bool:
     """
     True when the two formulas can be *proved* equivalent structurally.
 
@@ -583,7 +585,12 @@ def _equivalent_by_structure(left_exp: str, right_exp: str, depth: int = 0) -> b
 
     The converse of neither holds - a shared context can mask a difference - so
     failure here proves nothing.
+
+    Both formulas are already translated by `semantics`, and the residue is
+    compared within its domain. Both reductions stay sound there: the domain
+    holds wherever the whole formulas are compared.
     """
+    semantics = semantics or semantics_for(PathSemantics.INFINITE)
     if left_exp.strip() == right_exp.strip():
         return True
     if depth > 3:
@@ -599,7 +606,7 @@ def _equivalent_by_structure(left_exp: str, right_exp: str, depth: int = 0) -> b
         # defeat the point: the guarantee side of a specification is nearly the
         # whole formula, so that check costs about what the one being avoided
         # costs.
-        return all(_equivalent_by_structure(a, b, depth + 1)
+        return all(_equivalent_by_structure(a, b, depth + 1, semantics)
                    for a, b in zip(left_parts, right_parts))
 
     left_set, right_set = set(left_parts), set(right_parts)
@@ -617,19 +624,27 @@ def _equivalent_by_structure(left_exp: str, right_exp: str, depth: int = 0) -> b
         # The residue is no longer small enough to be obviously cheap, and this
         # shortcut exists only to be cheap.
         return False
-    return _are_equivalent_exact(residue_left, residue_right)
+    return _are_equivalent_exact(semantics.within_domain(residue_left),
+                                 semantics.within_domain(residue_right))
 
 
-def are_equivalent(left_exp: str, right_exp: str) -> bool:
+def are_equivalent(left_exp: str, right_exp: str,
+                   semantics: Optional[ComparisonSemantics] = None) -> bool:
     """
     Equivalence of two formulas, cheaply where possible and exactly otherwise.
+
+    `semantics` defaults to `current_semantics()`, which follows
+    `config.COMPARISON_SEMANTICS`.
 
     The structural shortcut runs first: it can only ever prove equivalence, and
     when it cannot, `_are_equivalent_exact` gives the exact answer.
     """
-    if _equivalent_by_structure(left_exp, right_exp):
+    semantics = semantics or current_semantics()
+    left_exp, right_exp = semantics.translate(left_exp), semantics.translate(right_exp)
+    if _equivalent_by_structure(left_exp, right_exp, semantics=semantics):
         return True
-    return _are_equivalent_exact(left_exp, right_exp)
+    return _are_equivalent_exact(semantics.within_domain(left_exp),
+                                 semantics.within_domain(right_exp))
 
 
 @perf.timed_call("ltl_equivalence")
@@ -786,9 +801,21 @@ def _implies_via_stdin(left_exp: str, right_exp: str) -> bool:
     return check.returncode == 0
 
 
+def does_left_imply_right(left_exp: str, right_exp: str,
+                          semantics: Optional[ComparisonSemantics] = None) -> bool:
+    """
+    Whether `left_exp` implies `right_exp`, on the paths of `semantics`.
+
+    `semantics` defaults to `current_semantics()`, which follows
+    `config.COMPARISON_SEMANTICS`.
+    """
+    semantics = semantics or current_semantics()
+    return _implies_exact(semantics.within_domain(semantics.translate(left_exp)),
+                          semantics.within_domain(semantics.translate(right_exp)))
+
+
 @perf.timed_call("ltl_implication")
-def does_left_imply_right(left_exp: str, right_exp: str) -> bool:
-    # TODO: introduce an assertion against ltl_ops which do not exist yet
+def _implies_exact(left_exp: str, right_exp: str) -> bool:
     if (len(left_exp.encode("utf-8")) > _MAX_ARG_BYTES
             or len(right_exp.encode("utf-8")) > _MAX_ARG_BYTES):
         return _implies_via_stdin(left_exp, right_exp)

@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, auto
 from typing import Set, List, Callable, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -106,6 +106,15 @@ class LTLFiltOperation(Enum):
 
     def flag(self) -> str:
         return f"--{self.value}"
+
+
+class PathSemantics(Enum):
+    """
+    The paths over which formulas are compared; `config.COMPARISON_SEMANTICS`
+    picks one, and `spec_repair.util.path_semantics` implements each.
+    """
+    INFINITE = auto()   # LTL over infinite words
+    TRUNCATED = auto()  # also finite paths, under the weak view
 
 
 StopHeuristicType = Callable[[List[str], List["CounterTrace"]], bool]

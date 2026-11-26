@@ -16,7 +16,8 @@ from spec_repair.diagnosis.solution_merging import NotAWeakeningError, \
     warn_if_merge_undid_the_weakening
 from spec_repair.components.oracles.spectra_gr1_oracle import SpectraGR1Oracle
 from spec_repair.interfaces.ispecification import ISpecification
-from spec_repair.ltl_types import GR1FormulaType
+from spec_repair.ltl_types import GR1FormulaType, PathSemantics
+from spec_repair.util.path_semantics import use_semantics
 from spec_repair.model.spectra_specification import SpectraSpecification
 from tests.base_test_case import BaseTestCase
 from tests.test_common_utility_strings.specs import spec_asm_eq_gar_weaker, spec_fixed_imperf, \
@@ -271,20 +272,33 @@ class TestMergeUndoingTheWeakening(BaseTestCase):
         return SpectraSpecification.from_str(text)
 
     def test_complementary_weakenings_are_detected(self):
-        """`p | X(q)` and `p | X(!q)` conjoin back to `p`, undoing both repairs."""
-        og = SpectraSpecification.from_str(spec_strong)
-        a, b = self._weakened_with("next(pump)"), self._weakened_with("next(!pump)")
-        # Each is genuinely a strict weakening on its own - that is the point.
-        for one in (a, b):
-            self.assertTrue(og.implies(one, GR1FormulaType.ASM))
-            self.assertFalse(one.implies(og, GR1FormulaType.ASM))
+        """On infinite words `p | X(q)` and `p | X(!q)` conjoin back to `p`, undoing both repairs."""
+        with use_semantics(PathSemantics.INFINITE):
+            og = SpectraSpecification.from_str(spec_strong)
+            a, b = self._weakened_with("next(pump)"), self._weakened_with("next(!pump)")
+            # Each is genuinely a strict weakening on its own - that is the point.
+            for one in (a, b):
+                self.assertTrue(og.implies(one, GR1FormulaType.ASM))
+                self.assertFalse(one.implies(og, GR1FormulaType.ASM))
 
-        merged = a.merge(b)
-        self.assertTrue(merged.implies(og, GR1FormulaType.ASM),
-                        "conjoining complementary disjuncts should restore the original")
-        self.assertFalse(
-            warn_if_merge_undid_the_weakening(merged, og),
-            "a merge equivalent to the original on assumptions must be reported")
+            merged = a.merge(b)
+            self.assertTrue(merged.implies(og, GR1FormulaType.ASM),
+                            "conjoining complementary disjuncts should restore the original")
+            self.assertFalse(
+                warn_if_merge_undid_the_weakening(merged, og),
+                "a merge equivalent to the original on assumptions must be reported")
+
+    def test_complementary_weakenings_stay_weaker_on_truncated_paths(self):
+        """
+        On a truncated path the conjunction is `p | X(false)`: at the last step
+        neither `X` is required, so the merge is still a strict weakening.
+        """
+        with use_semantics(PathSemantics.TRUNCATED):
+            og = SpectraSpecification.from_str(spec_strong)
+            merged = self._weakened_with("next(pump)").merge(self._weakened_with("next(!pump)"))
+            self.assertTrue(og.implies(merged, GR1FormulaType.ASM))
+            self.assertFalse(merged.implies(og, GR1FormulaType.ASM))
+            self.assertTrue(warn_if_merge_undid_the_weakening(merged, og))
 
     def test_a_genuine_weakening_is_not_flagged(self):
         """The guard must stay silent when the merge really is weaker."""

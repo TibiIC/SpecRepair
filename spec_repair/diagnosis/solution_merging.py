@@ -104,6 +104,12 @@ def warn_if_merge_undid_the_weakening(
     conjunction is not. So it passes every other test while being, semantically,
     the specification the repair started from.
 
+    That holds on infinite words, `PathSemantics.INFINITE`. Under
+    `PathSemantics.TRUNCATED`, the default since 2026-11-26, the disjuncts `X(p)`
+    and `X(!p)` both hold, weakly, at the last step of a finite path, so the
+    conjunction leaves that step free and is a strict weakening and this guard stays silent: the trace admitting it
+    is exactly what the weak view says.
+
     A warning rather than an exception, matching `check_weakens_original`: the
     merge is not *wrong*, it is just not a repair, and callers studying the
     solution space may still want the result. See

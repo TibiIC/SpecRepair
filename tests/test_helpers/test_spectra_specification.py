@@ -12,7 +12,8 @@ from spec_repair.helpers.parsers.spectra_formula_parser import SpectraFormulaPar
 from spec_repair.model.spectra_specification import SpectraSpecification
 from spec_repair.model.spectra_atom import SpectraAtom
 from spec_repair.helpers.formatters.spot_specification_formatter import SpotSpecificationFormatter
-from spec_repair.ltl_types import GR1FormulaType, GR1TemporalType
+from spec_repair.ltl_types import GR1FormulaType, GR1TemporalType, PathSemantics
+from spec_repair.util.path_semantics import use_semantics
 from spec_repair.helpers.weakness_measurement.weakness_user_friendly import Weakness
 from spec_repair.exceptions import NameClashException
 from tests.base_test_case import BaseTestCase
@@ -524,8 +525,15 @@ root_consequent_holds(OP,guarantee4,0,1,T1,S):-
         spec_best: SpectraSpecification = SpectraSpecification.from_file(
             "./test_files/expected/minepump_best_repair/merged_14.spectra")
 
-        self.assertTrue(spec_strong.implies(spec_best, GR1FormulaType.GAR))
-        self.assertTrue(spec_best.implies(spec_strong, GR1FormulaType.GAR))
+        with use_semantics(PathSemantics.INFINITE):
+            self.assertTrue(spec_strong.implies(spec_best, GR1FormulaType.GAR))
+            self.assertTrue(spec_best.implies(spec_strong, GR1FormulaType.GAR))
+        # On the path (methane & !pump; highwater & methane & pump) the merged
+        # `G(methane -> F(X(!pump)))` holds weakly once the path ends, and the
+        # strong `G(methane -> X(!pump))` fails.
+        with use_semantics(PathSemantics.TRUNCATED):
+            self.assertTrue(spec_strong.implies(spec_best, GR1FormulaType.GAR))
+            self.assertFalse(spec_best.implies(spec_strong, GR1FormulaType.GAR))
 
     def test_extract_gr1_expressions_of_type_spot(self):
         spec_ideal: SpectraSpecification = SpectraSpecification.from_file(

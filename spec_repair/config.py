@@ -28,6 +28,17 @@ import os.path
 import re
 import sys
 
+from spec_repair.ltl_types import PathSemantics
+
+# The paths every equivalence and implication between formulas quantifies over:
+# which specifications are equal, which is stronger, which are kept. TRUNCATED
+# reads finite paths as the ASP encoding reads a trace (`next` strong in an
+# antecedent, weak in a consequent) and infinite paths as LTL; INFINITE is LTL
+# alone, what every run before 2026-11-26 used. See
+# spec_repair/util/path_semantics.py; `use_semantics` there overrides this for
+# a block of code.
+COMPARISON_SEMANTICS: PathSemantics = PathSemantics.TRUNCATED
+
 # Where the jars and solver binaries live. One root covers all of them.
 TOOLS_DIR: str = os.path.expanduser(os.environ.get("SPEC_REPAIR_TOOLS", "~/Tools"))
 
